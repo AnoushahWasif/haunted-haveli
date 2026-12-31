@@ -118,7 +118,7 @@ e2e/            browser tests, laptop and phone size
 
 ## Tests
 
-70 unit tests for the site, 65 for the pipeline, and 10 browser tests run at two screen sizes. The browser tests check that each night ends on the recorded number of tries, that HTML typed by an attacker stays text, that a damaged night file gives a clear message, and that axe finds no accessibility faults. They run again on the live site after each deploy.
+52 unit tests for the site, 65 for the pipeline, and 10 browser tests run at two screen sizes. The browser tests check that each night ends on the recorded number of tries, that HTML typed by an attacker stays text, that a damaged night file gives a clear message, and that axe finds no accessibility faults. They run again on the live site after each deploy.
 
 ## Limits
 

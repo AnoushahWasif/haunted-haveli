@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { GUARDS, KINDS } from "../src/night.ts";
 import { poseAt, route } from "../src/path.ts";
 import { countUpTo, GATE_PLACES, houseAt, PACE, planNight, withGuard, YARD_PLACES } from "../src/plan.ts";
-import { real } from "./night.test.ts";
+import { real } from "./real.ts";
 
 const night = real("2019-10-31");
 const plan = planNight(night);

@@ -1,5 +1,7 @@
 import * as THREE from "three";
+import type { Notebook } from "../finds.ts";
 import { type Heading, HEADINGS, TOLL_AT, type Toll, type Vehicle } from "../road.ts";
+import { Finds, SPOTS } from "./finds.ts";
 import { Kit, lathe } from "./kit.ts";
 import { alamgiriGate, badshahi, faisalMosque, gantry, landmarkPaints, minarEPakistan, type Paints, tollPlaza } from "./landmarks.ts";
 import { many, painted } from "./left.ts";
@@ -134,13 +136,14 @@ function range(n: number): number[] {
 
 export class Road {
   readonly scene = new THREE.Scene();
+  readonly finds: Finds;
   private readonly fleet = {} as Record<Heading, THREE.InstancedMesh>;
   private readonly lamps: THREE.InstancedMesh;
   private readonly barriers: THREE.Mesh[] = [];
   private toll: Toll = "open";
   private readonly river: THREE.MeshStandardMaterial;
 
-  constructor(sky: THREE.Object3D) {
+  constructor(sky: THREE.Object3D, notebook: Notebook) {
     this.scene.add(sky, land(), ...lights());
     this.scene.add(
       strip(-HALF - 0.35, HALF + 0.35, 0.03, "#8d8378"),
@@ -166,6 +169,8 @@ export class Road {
     this.lamps.frustumCulled = false;
     this.scene.add(this.lamps);
     this.booths();
+    this.finds = new Finds(ground, notebook);
+    this.scene.add(this.finds.group);
   }
 
   private places(): THREE.Group {
@@ -229,7 +234,9 @@ export class Road {
       const y = ground(x, z);
       const near = ROUTE.points.some((q) => Math.abs(q.x - x) < 8 && Math.abs(q.z - z) < 6);
       const built = (x < -18 && z > -32 && z < 8) || (Math.abs(x + 9.5) < 14 && z < 0 && z > -12) || (Math.abs(x - MOSQUE.x) < 16 && Math.abs(z - MOSQUE.z) < 14) || z > 20;
-      if (near || built || y < -0.8) continue;
+      // nothing between the camera and something worth finding
+      const hides = Object.values(SPOTS).some((s) => Math.abs(s.x - x) < 4 && z - s.z > -2.5 && z - s.z < 9);
+      if (near || built || hides || y < -0.8) continue;
       const k = 0.7 + random() * 0.7;
       if (y > 1.5) {
         kit.add(new THREE.ConeGeometry(0.8 * k, 2.6 * k, 6), pine, x, y + 1.5 * k, z);

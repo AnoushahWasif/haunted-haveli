@@ -86,6 +86,7 @@
           <button type="button" data-stop="toll">Toll plaza</button>
           <button type="button" data-stop="islamabad">Islamabad</button>
         </div>
+        <button id="open-notebook" type="button">Field notebook</button>
         <dl id="road-count"></dl>
         <h3 id="toll-title">The toll plaza</h3>
         <div id="toll" role="group" aria-labelledby="toll-title"></div>
@@ -96,6 +97,8 @@
           nobody knows where these were really going.
         </p>
       </aside>
+
+      <aside id="note" aria-labelledby="note-title" hidden></aside>
 
       <section id="controls" aria-label="The night">
         <button id="play" type="button">Pause</button>
@@ -124,6 +127,18 @@
       <button id="book-more" type="button">Show more</button>
       <h3>Passwords they tried most</h3>
       <ol id="book-passwords"></ol>
+    </dialog>
+
+    <dialog id="notebook" aria-labelledby="notebook-title">
+      <div class="top">
+        <h2 id="notebook-title">Field notebook</h2>
+        <button type="button" data-close>Close</button>
+      </div>
+      <p>
+        Animals, flowers and places to eat are hiding along the road, each under a small gold star. Tap one to add it.
+        They’re just for fun and have nothing to do with the attacks.
+      </p>
+      <div id="notebook-lists"></div>
     </dialog>
 
     <dialog id="about" aria-labelledby="about-title">

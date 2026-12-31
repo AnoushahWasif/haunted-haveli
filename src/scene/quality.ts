@@ -21,6 +21,11 @@ export class Quality {
     return true;
   }
 
+  /** For a machine that draws 3D without a graphics chip. */
+  startLow(): void {
+    this.step = STEPS.length - 1;
+  }
+
   ratio(device: number): number {
     return Math.min(device, STEPS[this.step] ?? 1);
   }

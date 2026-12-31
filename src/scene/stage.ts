@@ -23,7 +23,10 @@ export class Stage {
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    if (withoutChip(this.renderer.getContext())) this.quality.startLow();
     this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.autoUpdate = this.quality.shadowsMove;
+    this.renderer.shadowMap.needsUpdate = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.2;
@@ -115,6 +118,11 @@ export class Stage {
     ray.setFromCamera(at, this.camera);
     return ray;
   }
+}
+
+function withoutChip(gl: WebGLRenderingContext | WebGL2RenderingContext): boolean {
+  const info = gl.getExtension("WEBGL_debug_renderer_info");
+  return !!info && /swiftshader|llvmpipe|software|basic render/i.test(String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)));
 }
 
 function lighting(): THREE.Light[] {

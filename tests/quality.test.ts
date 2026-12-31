@@ -22,6 +22,13 @@ describe("picture quality", () => {
     expect(q.shadowsMove).toBe(false);
   });
 
+  it("can start light, for a machine with no graphics chip", () => {
+    const q = new Quality();
+    q.startLow();
+    expect(q.shadowsMove).toBe(false);
+    expect(run(q, 0.1, 200)).toBe(0);
+  });
+
   it("ignores one long frame", () => {
     const q = new Quality();
     q.tooSlow(0.1);

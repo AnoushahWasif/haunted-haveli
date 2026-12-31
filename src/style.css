@@ -30,7 +30,7 @@ button {
 button:hover { background: rgb(255 255 255 / 0.16); }
 button[aria-pressed="true"] { background: var(--gold); border-color: var(--gold); color: #2a1a10; }
 /* Only focused by script, so a screen reader starts at the ghost's name. */
-#card-name:focus, #road-title:focus { outline: none; }
+#card-name:focus, #road-title:focus, #note-title:focus { outline: none; }
 :focus-visible { outline: 3px solid var(--mint); outline-offset: 2px; }
 a { color: var(--mint); }
 code { font-family: ui-monospace, Consolas, monospace; color: var(--mint); overflow-wrap: anywhere; }
@@ -65,7 +65,7 @@ header::before { content: ""; position: fixed; inset: 0 0 auto; height: 230px; z
 .telling #controls, .telling #counts, .telling #extras, .telling #nights { display: none; }
 #extras #open-guards.on { background: var(--mint); border-color: var(--mint); color: #10302a; }
 
-#counts, #card, #guards, #road, #controls { position: fixed; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
+#counts, #card, #guards, #road, #note, #controls { position: fixed; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
 #counts { left: 32px; bottom: 112px; margin: 0; padding: 14px 18px; display: grid; gap: 8px; }
 #counts div { display: flex; flex-direction: row-reverse; justify-content: flex-end; gap: 10px; align-items: baseline; }
 #counts dt { color: var(--soft); font-size: 14px; }
@@ -97,9 +97,9 @@ header::before { content: ""; position: fixed; inset: 0 0 auto; height: 230px; z
 #status { position: fixed; left: 50%; top: 45%; transform: translate(-50%, -50%); margin: 0; font-size: 18px; text-align: center; max-width: 34ch; }
 #status:empty { display: none; }
 
-#card, #guards, #road { right: 32px; top: 28px; width: 380px; max-height: calc(100dvh - 160px); padding: 16px 18px; overflow: auto; overscroll-behavior: contain; }
-#card .top, #guards .top, #road .top, dialog .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
-#card h2, #guards h2, #road h2 { font-size: 26px; color: var(--gold); }
+#card, #guards, #road, #note { right: 32px; top: 28px; width: 380px; max-height: calc(100dvh - 160px); padding: 16px 18px; overflow: auto; overscroll-behavior: contain; }
+#card .top, #guards .top, #road .top, #note .top, dialog .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+#card h2, #guards h2, #road h2, #note h2 { font-size: 26px; color: var(--gold); }
 #card .did { margin: 6px 0 10px; }
 #card .out { margin: 0 0 10px; padding: 8px 12px; border-left: 3px solid var(--mint); background: rgb(159 240 223 / 0.1); }
 #guard-result { margin: 10px 0 8px; }
@@ -124,6 +124,20 @@ header::before { content: ""; position: fixed; inset: 0 0 auto; height: 230px; z
 #stops { margin-bottom: 12px; }
 #toll button, #stops button { flex: 1; padding: 0 8px; }
 #road-result { min-height: 3em; }
+#open-notebook { width: 100%; margin-bottom: 12px; background: #f3e3bd; border-color: #f3e3bd; color: #2a1a10; }
+.noting #road { display: none; }
+#note p { margin: 8px 0; }
+#note .urdu { font-size: 26px; line-height: 1.7; color: var(--mint); text-align: left; margin: 0; }
+#note h3 { font-size: 18px; margin: 14px 0 6px; }
+#note dl { margin: 0 0 10px; }
+#note dl div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 8px 0; border-top: 1px solid rgb(255 255 255 / 0.1); }
+#note dl div:first-child { border: 0; font-weight: 700; }
+#note dd { margin: 0; font: 700 18px/1 var(--serif); color: var(--gold); white-space: nowrap; }
+#note .small { font-size: 14px; color: var(--soft); }
+#notebook-lists ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; }
+#notebook-lists button { width: 100%; min-height: 52px; display: flex; justify-content: space-between; align-items: center; gap: 10px; text-align: left; font-weight: 400; line-height: 1.3; }
+#notebook-lists .found { border-color: var(--mint); font-weight: 600; }
+#notebook-lists .go { color: var(--gold); white-space: nowrap; }
 .onroad header h1 { margin-bottom: 14px; }
 .onroad #counts, .onroad #extras, .onroad #names, .onroad #hint, .onroad header p, .onroad #open-book { display: none; }
 .knob { flex: none; width: 46px; height: 26px; border-radius: 13px; background: rgb(255 255 255 / 0.16); border: 1px solid rgb(255 255 255 / 0.45); position: relative; }
@@ -191,9 +205,9 @@ dialog p, dialog li { max-width: 66ch; }
   #time { font-size: 18px; min-width: 50px; }
   #hint { bottom: 204px; white-space: nowrap; font-size: 13px; }
   #names button { min-height: 24px; font-size: 11px; padding: 0 8px; }
-  #card, #guards, #road { left: 10px; right: 10px; top: auto; bottom: 10px; width: auto; max-height: 56dvh; }
+  #card, #guards, #road, #note { left: 10px; right: 10px; top: auto; bottom: 10px; width: auto; max-height: 56dvh; }
   /* The card takes the bottom of a phone, so the controls wait underneath. */
-  #road { max-height: 52dvh; }
+  #road, #note { max-height: 52dvh; }
   #road p { margin: 6px 0; }
   .reading #controls, .reading #counts, .guarding #controls, .guarding #counts, .onroad #controls, .reading #extras { display: none; }
   dialog { padding: 16px; }

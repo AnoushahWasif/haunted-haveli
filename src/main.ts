@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { clockTime, NIGHT_SECONDS } from "./clock.ts";
+import { type FindId, Notebook, shelf } from "./finds.ts";
 import { type Act, type Guard, loadNight, type Night, NightError, NIGHTS } from "./night.ts";
 import { poseAt } from "./path.ts";
 import { houseAt, PACE, type Placed, planNight, stayOf, withGuard } from "./plan.ts";
@@ -9,6 +10,7 @@ import { LeftBehind } from "./scene/left.ts";
 import { Stage, type Stop } from "./scene/stage.ts";
 import { Watchman } from "./scene/watchman.ts";
 import { GuardPanel } from "./ui/guards.ts";
+import { NotebookPanel } from "./ui/notebook.ts";
 import { GuestBook } from "./ui/book.ts";
 import { fillCard } from "./ui/card.ts";
 import { el, find } from "./ui/dom.ts";
@@ -59,9 +61,10 @@ let guest: Placed | null = null;
 let cameFrom: HTMLElement | null = null;
 let loading: AbortController | null = null;
 
+const found = new Notebook(shelf());
 function openStage(): Stage | null {
   try {
-    return new Stage(canvas);
+    return new Stage(canvas, found);
   } catch {
     // No WebGL: the guest book has the same ghosts as a list.
     return null;
@@ -90,6 +93,11 @@ const roadPanel = new RoadPanel(
   },
   leaveRoad,
 );
+const notebook = new NotebookPanel(found, openFind, () => stage?.goHome(still.matches));
+function openFind(id: FindId): void {
+  notebook.show(id);
+  stage?.peek(id, still.matches);
+}
 function openRoad(): void {
   if (!stage || !night) return;
   closeGhost();
@@ -99,6 +107,7 @@ function openRoad(): void {
 }
 function leaveRoad(): void {
   if (!roadPanel.isOpen) return;
+  notebook.close();
   roadPanel.close();
   stage?.show("house");
   find("#open-road", HTMLButtonElement).focus({ preventScroll: true });
@@ -265,7 +274,7 @@ function frame(now: number): void {
   const dt = Math.min((now - before) / 1000, 0.1);
   before = now;
   // nothing behind an open dialog needs drawing
-  if (book.open || about.open) return;
+  if (book.open || about.open || notebook.isBusy) return;
   if (night) {
     // The night waits while someone is reading.
     if (playing && picked === null) {
@@ -276,6 +285,7 @@ function frame(now: number): void {
     if (stage && roadPanel.isOpen) {
       roadPanel.update(night, t);
       stage.road?.update(vehiclesAt(trips, t, toll), now / 1000, still.matches);
+      stage.road?.finds.update(now / 1000, still.matches, notebook.open);
       stage.draw(dt);
     } else if (stage) {
       const present = here();
@@ -345,11 +355,12 @@ for (const button of document.querySelectorAll<HTMLButtonElement>("[data-close]"
   button.addEventListener("click", () => button.closest("dialog")?.close());
 }
 document.addEventListener("keydown", (e) => {
-  if (e.key !== "Escape" || book.open || about.open) return;
+  if (e.key !== "Escape" || book.open || about.open || notebook.isBusy) return;
   if (welcome.isOpen) {
     welcome.close();
     play.focus({ preventScroll: true });
-  } else if (roadPanel.isOpen) leaveRoad();
+  } else if (notebook.open) notebook.close();
+  else if (roadPanel.isOpen) leaveRoad();
   else if (teller.telling) teller.stop();
   else if (guardPanel.isOpen) guardPanel.close();
   else closeGhost();
@@ -360,18 +371,27 @@ let down: { x: number; y: number } | null = null;
 canvas.addEventListener("pointerdown", (e) => (down = { x: e.clientX, y: e.clientY }));
 canvas.addEventListener("pointerup", (e) => {
   if (!stage || !down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 7) return;
-  if (welcome.isOpen || roadPanel.isOpen) return;
+  if (welcome.isOpen) return;
+  if (roadPanel.isOpen) {
+    const id = stage.road?.finds.at(stage.rayAt(e.clientX, e.clientY));
+    if (id) openFind(id);
+    else notebook.close();
+    return;
+  }
   const index = ghosts.at(stage.rayAt(e.clientX, e.clientY));
   if (index === null) closeGhost();
   else openGhost(index);
 });
 canvas.addEventListener("pointermove", (e) => {
-  if (!stage || e.pointerType !== "mouse" || e.buttons || roadPanel.isOpen) return;
-  canvas.classList.toggle("over", ghosts.at(stage.rayAt(e.clientX, e.clientY)) !== null);
+  if (!stage || e.pointerType !== "mouse" || e.buttons) return;
+  const ray = stage.rayAt(e.clientX, e.clientY);
+  const over = roadPanel.isOpen ? stage.road?.finds.at(ray) : ghosts.at(ray);
+  canvas.classList.toggle("over", over !== null && over !== undefined);
 });
 window.addEventListener("resize", () => {
   stage?.resize();
-  if (picked === null && !guardPanel.isOpen && !teller.telling) stage?.goHome(true);
+  if (notebook.open) stage?.peek(notebook.open, true);
+  else if (picked === null && !guardPanel.isOpen && !teller.telling) stage?.goHome(true);
 });
 
 setPlaying(playing);

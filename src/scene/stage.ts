@@ -1,42 +1,120 @@
 import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { buildHaveli } from "./haveli.ts";
+import { Quality } from "./quality.ts";
 import { seeded } from "./textures.ts";
 
-export interface Stage {
-  readonly scene: THREE.Scene;
-  readonly camera: THREE.PerspectiveCamera;
-  readonly renderer: THREE.WebGLRenderer;
-  resize(): void;
-}
-
 const SKY = "#101838";
+const HOME = { eye: new THREE.Vector3(33, 31, 50.5), look: new THREE.Vector3(3.6, 4.6, 1) };
+/** A tall phone looks at the house and leaves the garden for a drag or a tap. */
+const HOME_TALL = { eye: new THREE.Vector3(30, 40, 54), look: new THREE.Vector3(1.5, 1, 1.5) };
 
-export function createStage(canvas: HTMLCanvasElement): Stage {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFShadowMap;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.2;
+export class Stage {
+  readonly scene = new THREE.Scene();
+  readonly camera = new THREE.PerspectiveCamera(30, 1, 1, 420);
+  readonly renderer: THREE.WebGLRenderer;
+  private readonly controls: OrbitControls;
+  private readonly quality = new Quality();
+  private readonly canvas: HTMLCanvasElement;
+  /** Hides where the neighbourhood stops. */
+  private readonly haze = new THREE.Fog(SKY, 80, 140);
+  private flight: { eye: THREE.Vector3; look: THREE.Vector3 } | null = null;
 
-  const scene = new THREE.Scene();
-  scene.background = new THREE.Color(SKY);
-  scene.add(buildHaveli(), sky(), ...lighting());
+  constructor(canvas: HTMLCanvasElement) {
+    this.canvas = canvas;
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.2;
+    this.scene.background = new THREE.Color(SKY);
+    this.scene.fog = this.haze;
+    this.scene.add(buildHaveli(), sky(), ...lighting());
 
-  const camera = new THREE.PerspectiveCamera(30, 1, 1, 400);
-  const resize = () => {
-    const w = canvas.clientWidth || 1;
-    const h = canvas.clientHeight || 1;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.setSize(w, h, false);
-    camera.aspect = w / h;
-    // Keep the whole house in view on a tall phone screen.
-    const far = Math.max(1, 1.25 / camera.aspect);
-    camera.position.set(33, 34, 49).multiplyScalar(far * 1.02);
-    camera.lookAt(3.6, 4.6, 1);
-    camera.updateProjectionMatrix();
-  };
-  resize();
-  return { scene, camera, renderer, resize };
+    this.controls = new OrbitControls(this.camera, canvas);
+    Object.assign(this.controls, {
+      enableDamping: true, dampingFactor: 0.08,
+      minPolarAngle: 0.5, maxPolarAngle: 1.22,
+      minAzimuthAngle: -0.6, maxAzimuthAngle: 1.05,
+      minDistance: 16, screenSpacePanning: false,
+    });
+    this.controls.addEventListener("start", () => (this.flight = null));
+    this.resize();
+    this.goHome(true);
+  }
+
+  private home(): { eye: THREE.Vector3; look: THREE.Vector3 } {
+    const { aspect } = this.camera;
+    const { eye, look } = aspect < 0.8 ? HOME_TALL : HOME;
+    const back = aspect < 0.8 ? 0.98 * Math.max(1, 0.62 / aspect) : 1.02 * Math.max(1, 1.45 / aspect);
+    return { eye: eye.clone().sub(look).multiplyScalar(back).add(look), look: look.clone() };
+  }
+
+  resize(): void {
+    const w = this.canvas.clientWidth || 1;
+    const h = this.canvas.clientHeight || 1;
+    this.renderer.setPixelRatio(this.quality.ratio(window.devicePixelRatio));
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    this.controls.maxDistance = this.home().eye.distanceTo(this.home().look) * 1.25;
+  }
+
+  goHome(now = false): void {
+    this.fly(this.home(), now);
+  }
+
+  /** Lean in on a spot, keeping the side it's being looked at from. `low` leaves room under
+   * it for the card on a phone. */
+  goTo(x: number, z: number, low: boolean, now = false): void {
+    const side = this.camera.position.clone().sub(this.controls.target).setY(0).normalize();
+    const look = new THREE.Vector3(x, low ? -1.6 : 1.6, z);
+    if (!low) look.add(new THREE.Vector3(side.z, 0, -side.x).multiplyScalar(2.6));
+    const eye = look.clone().addScaledVector(side, 17).add(new THREE.Vector3(0, low ? 21 : 17, 0));
+    this.fly({ eye, look }, now);
+  }
+
+  private fly(to: { eye: THREE.Vector3; look: THREE.Vector3 }, now: boolean): void {
+    if (now) {
+      this.camera.position.copy(to.eye);
+      this.controls.target.copy(to.look);
+      this.controls.update();
+      this.flight = null;
+    } else this.flight = to;
+  }
+
+  draw(dt: number): void {
+    if (this.quality.tooSlow(dt)) {
+      this.resize();
+      this.renderer.shadowMap.autoUpdate = this.quality.shadowsMove;
+    }
+    if (this.flight) {
+      const k = 1 - Math.exp(-dt * 3.4);
+      this.camera.position.lerp(this.flight.eye, k);
+      this.controls.target.lerp(this.flight.look, k);
+      if (this.camera.position.distanceTo(this.flight.eye) < 0.05) this.flight = null;
+    }
+    this.controls.update();
+    // measured from the house, so stepping back for a phone doesn't bury it in haze
+    const away = this.camera.position.length();
+    this.haze.near = away + 14;
+    this.haze.far = away + 62;
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  /** Where a point in the scene is on the page, or null if it's behind the camera. */
+  onPage(point: THREE.Vector3): { x: number; y: number } | null {
+    const p = point.clone().project(this.camera);
+    if (p.z > 1) return null;
+    return { x: ((p.x + 1) / 2) * this.canvas.clientWidth, y: ((1 - p.y) / 2) * this.canvas.clientHeight };
+  }
+
+  rayAt(x: number, y: number): THREE.Raycaster {
+    const ray = new THREE.Raycaster();
+    const at = new THREE.Vector2((x / this.canvas.clientWidth) * 2 - 1, 1 - (y / this.canvas.clientHeight) * 2);
+    ray.setFromCamera(at, this.camera);
+    return ray;
+  }
 }
 
 function lighting(): THREE.Light[] {
@@ -64,6 +142,8 @@ function lighting(): THREE.Light[] {
     lamp(-3.6, 3, 11.4, 22, 9),
     lamp(0, 10, -4, 26, 14),
     lamp(8.8, 5.4, 12.8, 20, 10, "#ffd9a0"),
+    lamp(-19.5, 3.4, 12.6, 60, 16),
+    lamp(32.5, 3.4, 12.6, 60, 16),
   ];
 }
 
@@ -78,6 +158,6 @@ function sky(): THREE.Group {
   }
   const stars = new THREE.BufferGeometry();
   stars.setAttribute("position", new THREE.Float32BufferAttribute(at, 3));
-  group.add(new THREE.Points(stars, new THREE.PointsMaterial({ color: "#dfe4ff", size: 1.5, sizeAttenuation: false })));
+  group.add(new THREE.Points(stars, new THREE.PointsMaterial({ color: "#dfe4ff", size: 1.5, sizeAttenuation: false, fog: false })));
   return group;
 }

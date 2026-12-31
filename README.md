@@ -13,6 +13,7 @@ Every ghost, command and number comes from a public recording. None of it is inv
 ## What you can do
 
 - Watch Halloween 2019, the night before or the night after. Drag the clock to any minute.
+- Turn on a defence and see which of the real break-ins it would have stopped.
 - Click a ghost to see its commands, what each one does and the matching [MITRE ATT&CK](https://attack.mitre.org/) technique.
 - Open the guest book for everyone who came, as a plain list. It also takes over when a device can't draw 3D.
 - Spot the regulars: a ghost with a marigold garland came on an earlier night too.
@@ -21,6 +22,26 @@ Every ghost, command and number comes from a public recording. None of it is inv
 | | |
 |---|---|
 | ![A digger's card, listing the commands it typed](docs/ghost-card.jpg) | ![The same card on a phone](docs/phone.jpg) |
+
+## Would a defence have helped?
+
+![The gate shut and barred, a watchman beside it, and seven ghosts stuck outside](docs/guards.jpg)
+
+Attack maps show you the attacks. This one also lets you do something about them: switch on a defence, and the ghosts it would have stopped are left standing at the gate. Their boxes, locks and holes vanish from the house.
+
+On Halloween, 446 computers got in. Each rule was run over their real tries, in order:
+
+| Defence | Kept out | Files left behind |
+|---|---|---|
+| None | 0 of 446 | 1,313 |
+| Block an address after 3 wrong passwords | 99 (22%) | 204 |
+| No root login | 247 (55%) | 7 |
+| Both | 331 (74%) | 6 |
+| Keys only, no passwords | 444 (99.6%) | 1 |
+
+Blocking after three tries is the advice everyone gives, and on its own it stopped the fewest: most of them guessed right before the third miss. The 2 that keys didn't stop were already inside when the day began, so their login isn't in the recording.
+
+These servers accept easy passwords on purpose, so more people got in than would at a well-kept one. And nobody can know what a blocked attacker would have tried next.
 
 ## The three nights
 
@@ -97,7 +118,7 @@ e2e/            browser tests, laptop and phone size
 
 ## Tests
 
-62 unit tests for the site, 55 for the pipeline, and 9 browser tests run at two screen sizes. The browser tests check that each night ends on the recorded number of tries, that HTML typed by an attacker stays text, that a damaged night file gives a clear message, and that axe finds no accessibility faults. They run again on the live site after each deploy.
+70 unit tests for the site, 65 for the pipeline, and 10 browser tests run at two screen sizes. The browser tests check that each night ends on the recorded number of tries, that HTML typed by an attacker stays text, that a damaged night file gives a clear message, and that axe finds no accessibility faults. They run again on the live site after each deploy.
 
 ## Limits
 

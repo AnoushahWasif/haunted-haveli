@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { clockTime } from "./clock.ts";
+import { clockTime, NIGHT_SECONDS } from "./clock.ts";
 import { loadNight, type Night, NightError, NIGHTS } from "./night.ts";
 import { poseAt } from "./path.ts";
 import { houseAt, PACE, type Placed, planNight, stayOf } from "./plan.ts";
@@ -12,7 +12,7 @@ import { el, find } from "./ui/dom.ts";
 import { Names } from "./ui/names.ts";
 import { count } from "./words.ts";
 
-const LAST = 86399;
+const LAST = NIGHT_SECONDS;
 const SPEEDS = [1, 4, 12];
 /** Halloween opens a little into the night, with ghosts already in the house. */
 const OPENING = 35 * 60;

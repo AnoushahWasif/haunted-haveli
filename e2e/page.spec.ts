@@ -1,12 +1,137 @@
-import { expect, test } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+import { expect, type Page, test } from "@playwright/test";
 
-test("the page opens with no errors", async ({ page }) => {
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
+/** Anything the browser complains about, a blocked script or style included. */
+function complaints(page: Page): string[] {
+  const list: string[] = [];
+  page.on("pageerror", (e) => list.push(e.message));
   page.on("console", (m) => {
-    if (m.type() === "error") errors.push(m.text());
+    if (m.type() === "error") list.push(m.text());
   });
+  return list;
+}
+
+async function open(page: Page): Promise<void> {
   await page.goto("./");
+  await expect(page.locator("html[data-ready='2019-10-31']")).toBeAttached();
+}
+
+test("Halloween opens, plays and has no errors", async ({ page }) => {
+  const errors = complaints(page);
+  await open(page);
   await expect(page.getByRole("heading", { name: "Haunted Haveli" })).toBeVisible();
+  const clock = page.locator("#time");
+  const before = await clock.textContent();
+  await expect(clock).not.toHaveText(before ?? "");
   expect(errors).toEqual([]);
+});
+
+test("the end of each night matches the recording", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  for (const [night, date, tries] of [
+    ["31 October", "2019-10-31", "73,079"],
+    ["30 October", "2019-10-30", "89,543"],
+    ["1 November", "2019-11-01", "73,042"],
+  ] as const) {
+    await page.getByRole("button", { name: night, exact: true }).click();
+    await expect(page.locator(`html[data-ready='${date}']`)).toBeAttached();
+    await page.getByRole("slider", { name: "Time of night" }).focus();
+    await page.keyboard.press("End");
+    await expect(page.locator("#tries")).toHaveText(tries);
+  }
+});
+
+test("a ghost opens with the keyboard, tells its story and closes", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  const tag = page.locator("#names button").first();
+  await tag.focus();
+  const name = (await tag.textContent()) ?? "";
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#card")).toBeVisible();
+  await expect(page.locator("#card-name")).toHaveText(name);
+  await expect(page.locator("#card-name")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#card")).toBeHidden();
+  await expect(tag).toBeFocused();
+});
+
+test("the guest book opens any ghost, and its commands are shown as text", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Guest book" }).click();
+  const book = page.getByRole("dialog", { name: "Guest book" });
+  await book.getByRole("button", { name: /^Diggers/ }).click();
+  await expect(book.locator("#book-list li").first()).toContainText("The Digger");
+  await book.locator("#book-list button").first().click();
+  await expect(book).toBeHidden();
+  const card = page.locator("#card");
+  await expect(card.getByRole("heading", { name: "The Digger" })).toBeVisible();
+  await expect(card.locator("ol code").first()).not.toBeEmpty();
+  await card.getByRole("button", { name: "Close" }).click();
+  await expect(card).toBeHidden();
+});
+
+test("an attacker's HTML stays text", async ({ page }) => {
+  await page.route("**/nights/2019-10-31.json", async (route) => {
+    const night = await (await route.fetch()).json();
+    for (const script of night.scripts) script.steps[0].typed = "<img src=x onerror=alert(1)><b>hi</b>";
+    await route.fulfill({ json: night });
+  });
+  await open(page);
+  await page.getByRole("button", { name: "Guest book" }).click();
+  await page.getByRole("button", { name: /^Diggers/ }).click();
+  await page.locator("#book-list button").first().click();
+  await expect(page.locator("#card ol code").first()).toHaveText("<img src=x onerror=alert(1)><b>hi</b>");
+  await expect(page.locator("#card img, #card b")).toHaveCount(0);
+});
+
+test("a night that won't load says so, and another can be picked", async ({ page }) => {
+  let broken = true;
+  await page.route("**/nights/2019-10-31.json", (route) => (broken ? route.fulfill({ status: 200, body: '{"version":1,"ghosts":[' }) : route.continue()));
+  await page.goto("./");
+  await expect(page.locator("#status")).toContainText("couldn’t be opened");
+  broken = false;
+  await page.getByRole("button", { name: "31 October", exact: true }).click();
+  await expect(page.locator("html[data-ready='2019-10-31']")).toBeAttached();
+  await expect(page.locator("#status")).toBeEmpty();
+});
+
+test("without 3D the guest book is the page", async ({ page }) => {
+  await page.addInitScript(() => {
+    const real = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) {
+      return kind.startsWith("webgl") ? null : (real as (...a: unknown[]) => unknown).call(this, kind, ...rest);
+    } as typeof real;
+  });
+  await open(page);
+  const book = page.getByRole("dialog", { name: "Guest book" });
+  await expect(book).toBeVisible();
+  await book.locator("#book-list button").first().click();
+  await expect(page.locator("#card")).toBeVisible();
+});
+
+test("no accessibility faults on the page, a card or the dialogs", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  const faults = async () => (await new AxeBuilder({ page }).analyze()).violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`);
+  expect(await faults()).toEqual([]);
+  await page.getByRole("button", { name: "About" }).click();
+  expect(await faults()).toEqual([]);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Guest book" }).click();
+  expect(await faults()).toEqual([]);
+  await page.locator("#book-list button").first().click();
+  await expect(page.locator("#card")).toBeVisible();
+  expect(await faults()).toEqual([]);
+});
+
+test("nothing spills off the side", async ({ page }) => {
+  await open(page);
+  const boxes = await page.locator("header, #counts, #controls, #controls button").evaluateAll((all) => all.map((e) => e.getBoundingClientRect()).map((r) => [r.left, r.right]));
+  const width = page.viewportSize()?.width ?? 0;
+  for (const [left, right] of boxes) {
+    expect(left).toBeGreaterThanOrEqual(0);
+    expect(right).toBeLessThanOrEqual(width);
+  }
 });

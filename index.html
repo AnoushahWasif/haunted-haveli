@@ -23,6 +23,7 @@
         <h1>Haunted Haveli</h1>
         <p>Real hackers broke in. Now they haunt the place.</p>
         <div id="nights" role="group" aria-label="Which night"></div>
+        <button id="open-guards" type="button" aria-expanded="false" aria-controls="guards">Guard the house</button>
       </header>
 
       <dl id="counts" aria-label="So far tonight">
@@ -33,6 +34,22 @@
       </dl>
 
       <aside id="card" aria-labelledby="card-name" hidden></aside>
+
+      <aside id="guards" aria-labelledby="guards-title" hidden>
+        <div class="top">
+          <h2 id="guards-title">Guard the house</h2>
+          <button id="close-guards" type="button">Close</button>
+        </div>
+        <p id="guard-result" role="status"></p>
+        <div id="guard-bar" aria-hidden="true"></div>
+        <p id="guard-saved"></p>
+        <ul id="guard-switches"></ul>
+        <p class="small">
+          Worked out by running each rule over the real tries, in order. These fake servers accept easy passwords on
+          purpose, so more people got in than would at a careful one. It can’t know what someone would have tried
+          next, so take it as this night’s answer and not a promise.
+        </p>
+      </aside>
 
       <section id="controls" aria-label="The night">
         <button id="play" type="button">Pause</button>

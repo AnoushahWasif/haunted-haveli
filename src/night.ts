@@ -6,6 +6,16 @@ export type Kind = (typeof KINDS)[number];
 export const ACTS = ["knock", "enter", "through", "look", "sweep", "lock", "box", "dig"] as const;
 export type Act = (typeof ACTS)[number];
 
+/** Defences whose effect was worked out from the recorded tries. See pipeline/src/haunt/guards.py. */
+export const GUARDS = ["block", "root", "both", "keys"] as const;
+export type Guard = (typeof GUARDS)[number];
+
+export interface Left {
+  box: number[];
+  lock: number[];
+  dig: number[];
+}
+
 export interface Step {
   typed: string;
   words: string;
@@ -31,17 +41,21 @@ export interface Ghost {
   crew?: number;
   /** How many of the earlier nights this visitor was also here. */
   before?: number;
+  /** Guards that would have kept this visitor out. */
+  kept?: Guard[];
   through?: { asked: number; port: number };
 }
 
 export interface Night {
   version: 1;
   date: string;
-  totals: { visitors: number; visits: number; tries: number; opened: number; silent: number };
+  totals: { visitors: number; visits: number; tries: number; opened: number; silent: number; entered: number };
   /** Password tries in each five minutes. */
   knocks: number[];
   /** When each thing was left behind, in seconds, sorted. */
-  left: { box: number[]; lock: number[]; dig: number[] };
+  left: Left;
+  /** Under each guard: how many visitors still get in, and what is still left behind. */
+  guards: Record<Guard, { in: number; left: Left }>;
   /** [guess, visitors who tried it, tries] */
   names: [string, number, number][];
   passwords: [string, number, number][];
@@ -62,13 +76,15 @@ export class NightError extends Error {}
 export function parseNight(data: unknown): Night {
   const night = data as Partial<Night> | null;
   if (!night || typeof night !== "object" || night.version !== 1) throw new NightError("not a night file");
-  const { ghosts, scripts, knocks, left, totals, crews } = night;
+  const { ghosts, scripts, knocks, left, totals, crews, guards } = night;
   if (!Array.isArray(ghosts) || !Array.isArray(scripts) || !Array.isArray(crews) || !totals) {
     throw new NightError("the night file is missing parts");
   }
   if (!Array.isArray(knocks) || knocks.length !== 288) throw new NightError("the knocks are missing");
-  if (!left || !Array.isArray(left.box) || !Array.isArray(left.lock) || !Array.isArray(left.dig)) {
-    throw new NightError("what was left behind is missing");
+  const whole = (l?: Partial<Left>) => !!l && [l.box, l.lock, l.dig].every((times) => Array.isArray(times));
+  if (!whole(left)) throw new NightError("what was left behind is missing");
+  if (!guards || !GUARDS.every((g) => Number.isFinite(guards[g]?.in) && whole(guards[g]?.left))) {
+    throw new NightError("the guards are missing");
   }
   for (const g of ghosts) {
     const known = KINDS.includes(g.kind) && Array.isArray(g.acts) && g.acts.every((a) => ACTS.includes(a));

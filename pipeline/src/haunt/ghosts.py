@@ -13,6 +13,7 @@ from honeylab.sessions import Session
 
 from haunt.clean import clean
 from haunt.explain import ACTS, explain, upload
+from haunt.guards import GUARDS, still_in
 
 SLOT = 300  # seconds per bar of the knocking chart
 MAX_STEPS = 45  # commands shown per visit; the rest are counted
@@ -157,6 +158,10 @@ def build_night(date: str, sessions: list[Session], earlier: list[set[str]]) -> 
     ghosts = []
     left: dict[str, list[int]] = {"box": [], "lock": [], "dig": []}
     silent = 0
+    entered = 0
+    guards: dict[str, dict] = {
+        g: {"in": 0, "left": {"box": [], "lock": [], "dig": []}} for g in GUARDS
+    }
 
     for source, theirs in visits.items():
         for s in theirs:
@@ -167,11 +172,18 @@ def build_night(date: str, sessions: list[Session], earlier: list[set[str]]) -> 
         if not any(a for _, _, a in told):
             silent += 1  # connected and left without trying anything
             continue
-        for _, d, _ in told:
+        # Someone already inside at midnight has no login in this file, so no rule can be
+        # run over them. They count as inside whatever the guard.
+        unseen = {s.id for s, _, a in told if not s.logins and "enter" in a}
+        inside = {g: still_in(theirs, g) | unseen for g in GUARDS}
+        for s, d, _ in told:
             for act, times in left.items():
                 first = next((step.at for step in d if step.act == act), None)
                 if first:
                     times.append(second(first))
+                    for guard, visits_in in inside.items():
+                        if s.id in visits_in:
+                            guards[guard]["left"][act].append(second(first))
         # The visit shown is the first one that went furthest into the house.
         shown, its_steps, its_acts = max(
             told, key=lambda v: (deepest(v[2]), len(v[1]), -v[0].start.timestamp())
@@ -192,6 +204,12 @@ def build_night(date: str, sessions: list[Session], earlier: list[set[str]]) -> 
             ghost["script"] = script
         if source in crew_of:
             ghost["crew"] = crew_of[source]
+        if any("enter" in a for _, _, a in told):
+            entered += 1
+            for guard, visits_in in inside.items():
+                guards[guard]["in"] += bool(visits_in)
+            if kept := [g for g, visits_in in inside.items() if not visits_in]:
+                ghost["kept"] = kept
         if nights := sum(source in before for before in earlier):
             ghost["before"] = nights
         if ghost["kind"] == "through":
@@ -207,10 +225,15 @@ def build_night(date: str, sessions: list[Session], earlier: list[set[str]]) -> 
             "visits": len(sessions),
             "tries": sum(knocks),
             "opened": sum(s.logged_in for s in sessions),
+            "entered": entered,
             "silent": silent,
         },
         "knocks": knocks,
         "left": {act: sorted(times) for act, times in left.items()},
+        "guards": {
+            g: {"in": e["in"], "left": {a: sorted(t) for a, t in e["left"].items()}}
+            for g, e in guards.items()
+        },
         "names": _popular(sessions, "username"),
         "passwords": _popular(sessions, "password"),
         "crews": crews,

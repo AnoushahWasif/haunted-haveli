@@ -72,6 +72,27 @@ test("the guest book opens any ghost, and its commands are shown as text", async
   await expect(card).toBeHidden();
 });
 
+test("turning on guards keeps ghosts out", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  await page.getByRole("slider", { name: "Time of night" }).focus();
+  await page.keyboard.press("End");
+  await expect(page.locator("#boxes")).toHaveText("1,313");
+  await page.getByRole("button", { name: "Guard the house" }).click();
+  const result = page.locator("#guard-result");
+  await expect(result).toContainText("446 computers got in");
+  await page.getByRole("switch", { name: "Three wrong" }).click();
+  await expect(result).toContainText("99 of the 446");
+  await page.getByRole("switch", { name: "No boss" }).click();
+  await expect(result).toContainText("331 of the 446");
+  await expect(page.locator("#boxes")).toHaveText("6");
+  await page.getByRole("switch", { name: "Keys only" }).click();
+  await expect(result).toContainText("444 of the 446");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#guards")).toBeHidden();
+  await expect(page.getByRole("button", { name: "Guards on: 3" })).toBeFocused();
+});
+
 test("an attacker's HTML stays text", async ({ page }) => {
   await page.route("**/nights/2019-10-31.json", async (route) => {
     const night = await (await route.fetch()).json();
@@ -119,6 +140,10 @@ test("no accessibility faults on the page, a card or the dialogs", async ({ page
   await page.getByRole("button", { name: "About" }).click();
   expect(await faults()).toEqual([]);
   await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Guard the house" }).click();
+  await page.getByRole("switch", { name: "Keys only" }).click();
+  expect(await faults()).toEqual([]);
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Guest book" }).click();
   expect(await faults()).toEqual([]);
   await page.locator("#book-list button").first().click();
@@ -128,7 +153,7 @@ test("no accessibility faults on the page, a card or the dialogs", async ({ page
 
 test("nothing spills off the side", async ({ page }) => {
   await open(page);
-  const boxes = await page.locator("header, #counts, #controls, #controls button").evaluateAll((all) => all.map((e) => e.getBoundingClientRect()).map((r) => [r.left, r.right]));
+  const boxes = await page.locator("header, #open-guards, #counts, #controls, #controls button").evaluateAll((all) => all.map((e) => e.getBoundingClientRect()).map((r) => [r.left, r.right]));
   const width = page.viewportSize()?.width ?? 0;
   for (const [left, right] of boxes) {
     expect(left).toBeGreaterThanOrEqual(0);

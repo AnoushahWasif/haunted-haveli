@@ -3,7 +3,7 @@ import type { Ghost, Night } from "../night.ts";
 import { attackLink, count, KIND_WORDS, shortcut, times } from "../words.ts";
 import { el } from "./dom.ts";
 
-export function fillCard(card: HTMLElement, night: Night, ghost: Ghost, close: () => void): void {
+export function fillCard(card: HTMLElement, night: Night, ghost: Ghost, out: boolean, close: () => void): void {
   const words = KIND_WORDS[ghost.kind];
   const closer = el("button", { type: "button" }, "Close");
   closer.addEventListener("click", close);
@@ -17,6 +17,7 @@ export function fillCard(card: HTMLElement, night: Night, ghost: Ghost, close: (
   card.replaceChildren(
     el("div", { class: "top" }, el("h2", { id: "card-name", tabindex: "-1" }, words.name), closer),
     el("p", { class: "did" }, words.did),
+    out ? el("p", { class: "out" }, "With your guard on, it never gets past the gate. This is what it did without one.") : "",
     el(
       "ul",
       { class: "facts" },

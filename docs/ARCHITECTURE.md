@@ -65,6 +65,8 @@ The house remembers. Boxes, holes and changed locks stay until the end of the ni
 5. **Honest stretching.** Most visits last a few seconds. On screen a ghost stays longer than it really did, and only some fit at once. The page says both, and the counters always count everyone.
 6. **A list for everyone.** The guest book shows the same ghosts as text, for screen readers, for keyboards and for devices without WebGL.
 
+7. **Defences are replayed, not simulated.** The servers let people in on purpose, so nothing was really refused. The pipeline runs each rule over the recorded tries, per server and in order, and stores who would still have got in. The site only looks the answer up. It can't say what an attacker would have done after being refused, and the page says so.
+
 ## Privacy and safety
 
 | Threat | Example | What stops it |

@@ -1,11 +1,14 @@
 import * as THREE from "three";
 import { clockTime, NIGHT_SECONDS } from "./clock.ts";
-import { loadNight, type Night, NightError, NIGHTS } from "./night.ts";
+import { type Guard, loadNight, type Night, NightError, NIGHTS } from "./night.ts";
 import { poseAt } from "./path.ts";
-import { houseAt, PACE, type Placed, planNight, stayOf } from "./plan.ts";
+import { houseAt, PACE, type Placed, planNight, stayOf, withGuard } from "./plan.ts";
 import { Ghosts } from "./scene/ghosts.ts";
+import { GATE } from "./scene/haveli.ts";
 import { LeftBehind } from "./scene/left.ts";
 import { Stage } from "./scene/stage.ts";
+import { Watchman } from "./scene/watchman.ts";
+import { GuardPanel } from "./ui/guards.ts";
 import { GuestBook } from "./ui/book.ts";
 import { fillCard } from "./ui/card.ts";
 import { el, find } from "./ui/dom.ts";
@@ -37,7 +40,10 @@ const counts = {
 const still = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 let night: Night | null = null;
+/** The plan with nobody guarding the house, and the one now in use. */
+let open: Placed[] = [];
 let plan: Placed[] = [];
+let guard: Guard | null = null;
 let t = OPENING;
 let playing = !still.matches;
 let speed = 0;
@@ -58,7 +64,13 @@ function openStage(): Stage | null {
 const stage = openStage();
 const ghosts = new Ghosts();
 const left = stage ? new LeftBehind() : null;
-if (stage && left) stage.scene.add(ghosts.group, left.group);
+const watchman = stage ? new Watchman() : null;
+if (stage && left && watchman) stage.scene.add(ghosts.group, left.group, watchman.group);
+const guardPanel = new GuardPanel((now) => {
+  guard = now;
+  plan = withGuard(open, guard);
+  watchman?.show(guard);
+}, () => stage?.goHome(still.matches));
 const guestBook = new GuestBook((index) => {
   book.close();
   openGhost(index);
@@ -66,7 +78,7 @@ const guestBook = new GuestBook((index) => {
 const names = new Names(find("#names", HTMLElement), openGhost);
 
 function here(): Placed[] {
-  const now = night ? houseAt(night, plan, t).here : [];
+  const now = night ? houseAt(night, plan, t, guard).here : [];
   return guest && !now.some((p) => p.index === guest?.index) ? [...now, guest] : now;
 }
 
@@ -74,6 +86,7 @@ function openGhost(index: number): void {
   const ghost = night?.ghosts[index];
   if (!night || !ghost) return;
   if (picked === null) cameFrom = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  guardPanel.close(false);
   picked = index;
   hint.hidden = true;
   document.documentElement.classList.add("reading");
@@ -81,11 +94,12 @@ function openGhost(index: number): void {
   if (!placed) {
     const to = ghost.at + stayOf(ghost);
     placed = plan.find((p) => p.index === index) ?? { ghost, index, place: index % 4, from: ghost.at, to };
+    [placed] = withGuard([placed], guard) as [Placed];
     guest = placed;
     // Go to its last act, the one it's named after.
     t = Math.min(placed.to - (placed.to - placed.from) * 0.12, LAST);
   }
-  fillCard(card, night, ghost, closeGhost);
+  fillCard(card, night, ghost, !!placed.out, closeGhost);
   card.querySelector<HTMLElement>("#card-name")?.focus({ preventScroll: true });
   const pose = poseAt(placed, t);
   stage?.goTo(pose.x, pose.z, window.innerWidth <= 700, still.matches);
@@ -138,10 +152,12 @@ async function chooseNight(date: string): Promise<void> {
     if (mine.signal.aborted) return;
     ghosts.clear();
     night = loaded;
-    plan = planNight(loaded);
+    open = planNight(loaded);
+    plan = withGuard(open, guard);
     t = OPENING;
     drawKnocks(loaded);
     guestBook.show(loaded);
+    guardPanel.show(loaded);
     status.textContent = "";
     if (!stage) {
       document.documentElement.classList.add("flat");
@@ -161,7 +177,7 @@ async function chooseNight(date: string): Promise<void> {
 
 let shownBar = -1;
 function showNumbers(data: Night): void {
-  const house = houseAt(data, plan, t);
+  const house = houseAt(data, plan, t, guard);
   counts.tries.textContent = count(house.tries);
   counts.boxes.textContent = count(house.boxes);
   counts.locks.textContent = count(house.locks);
@@ -228,13 +244,23 @@ function closeGhostQuietly(): void {
   cameFrom = clock;
   closeGhost();
 }
+find("#open-guards", HTMLButtonElement).addEventListener("click", () => {
+  if (guardPanel.isOpen) return guardPanel.close();
+  closeGhost();
+  hint.hidden = true;
+  guardPanel.open();
+  // a phone shows only the top half, so bring the gate up into it
+  if (window.innerWidth <= 700) stage?.goTo(GATE.x + 0.6, GATE.z + 1.6, true, still.matches);
+});
 find("#open-book", HTMLButtonElement).addEventListener("click", () => book.showModal());
 find("#open-about", HTMLButtonElement).addEventListener("click", () => about.showModal());
 for (const button of document.querySelectorAll<HTMLButtonElement>("[data-close]")) {
   button.addEventListener("click", () => button.closest("dialog")?.close());
 }
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && !book.open && !about.open) closeGhost();
+  if (e.key !== "Escape" || book.open || about.open) return;
+  if (guardPanel.isOpen) guardPanel.close();
+  else closeGhost();
 });
 
 // A tap picks a ghost; a drag turns the house. Tell them apart by how far the finger moved.
@@ -252,7 +278,7 @@ canvas.addEventListener("pointermove", (e) => {
 });
 window.addEventListener("resize", () => {
   stage?.resize();
-  if (picked === null) stage?.goHome(true);
+  if (picked === null && !guardPanel.isOpen) stage?.goHome(true);
 });
 
 setPlaying(playing);

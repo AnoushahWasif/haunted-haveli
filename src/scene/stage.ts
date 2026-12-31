@@ -4,9 +4,9 @@ import type { FindId, Notebook } from "../finds.ts";
 import { buildHaveli } from "./haveli.ts";
 import { Quality } from "./quality.ts";
 import { Road } from "./road.ts";
-import { seeded } from "./textures.ts";
+import type { Look } from "./look.ts";
+import { HAZE, nightSky } from "./sky.ts";
 
-const SKY = "#101838";
 const HOME = { eye: new THREE.Vector3(33, 31, 50.5), look: new THREE.Vector3(3.6, 4.6, 1) };
 /** A tall phone looks at the house and leaves the garden for a drag or a tap. */
 const HOME_TALL = { eye: new THREE.Vector3(30, 40, 54), look: new THREE.Vector3(1.5, 1, 1.5) };
@@ -32,8 +32,10 @@ export class Stage {
   private rested = 0;
   private readonly canvas: HTMLCanvasElement;
   /** Hides where the neighbourhood stops. */
-  private readonly haze = new THREE.Fog(SKY, 80, 140);
-  private readonly roadHaze = new THREE.Fog(SKY, 120, 230);
+  private readonly haze = new THREE.Fog(HAZE, 80, 140);
+  private readonly roadHaze = new THREE.Fog(HAZE, 120, 230);
+  private look: Look | null = null;
+  private readonly sky = nightSky();
   private view: View = "house";
   private stop: Stop = "all";
   /** Built the first time someone goes there. */
@@ -47,15 +49,20 @@ export class Stage {
     this.canvas = canvas;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !this.chipless });
     if (this.chipless) this.quality.startLow();
+    else if (window.matchMedia("(pointer: coarse)").matches) this.quality.startPlain();
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.autoUpdate = this.quality.shadowsMove;
     this.renderer.shadowMap.needsUpdate = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.2;
-    this.scene.background = new THREE.Color(SKY);
+    this.renderer.toneMappingExposure = 1.25;
+    this.scene.background = this.sky;
+    const light = new THREE.PMREMGenerator(this.renderer);
+    this.scene.environment = light.fromEquirectangular(this.sky).texture;
+    this.scene.environmentIntensity = 1.4;
+    light.dispose();
     this.scene.fog = this.haze;
-    this.scene.add(buildHaveli(), sky(), ...lighting());
+    this.scene.add(buildHaveli(), ...lighting());
 
     this.controls = new OrbitControls(this.camera, canvas);
     Object.assign(this.controls, { enableDamping: true, dampingFactor: 0.08, screenSpacePanning: false });
@@ -63,6 +70,19 @@ export class Stage {
     this.controls.addEventListener("start", () => (this.flight = null));
     this.resize();
     this.goHome(true);
+    void this.dress();
+  }
+
+  /** The camera effects come after the first picture. Without them it's the same scene, plainer. */
+  private async dress(): Promise<void> {
+    if (!this.quality.look) return;
+    try {
+      const { Look } = await import("./look.ts");
+      this.look = new Look(this.renderer, this.scene, this.camera);
+      this.resize();
+    } catch {
+      this.look = null;
+    }
   }
 
   private limit(): void {
@@ -82,8 +102,10 @@ export class Stage {
   /** Go to the road, or back to the house. */
   show(view: View): void {
     if (view === "road" && !this.road) {
-      this.road = new Road(sky(), this.notebook);
-      this.road.scene.background = this.scene.background;
+      this.road = new Road(this.notebook);
+      this.road.scene.background = this.sky;
+      this.road.scene.environment = this.scene.environment;
+      this.road.scene.environmentIntensity = 1.4;
       this.road.scene.fog = this.roadHaze;
     }
     this.view = view;
@@ -128,6 +150,8 @@ export class Stage {
     const h = this.canvas.clientHeight || 1;
     this.renderer.setPixelRatio(this.quality.ratio(window.devicePixelRatio));
     this.renderer.setSize(w, h, false);
+    const ratio = this.renderer.getPixelRatio();
+    this.look?.setSize(Math.round(w * ratio), Math.round(h * ratio));
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.controls.maxDistance = this.view === "road" ? 190 : this.home().eye.distanceTo(this.home().look) * 1.25;
@@ -158,6 +182,10 @@ export class Stage {
 
   draw(dt: number): void {
     if (this.quality.tooSlow(dt)) {
+      if (!this.quality.look) {
+        this.look?.dispose();
+        this.look = null;
+      }
       this.resize();
       this.renderer.shadowMap.autoUpdate = this.quality.shadowsMove;
     }
@@ -178,7 +206,9 @@ export class Stage {
     this.rested += dt;
     if (this.chipless && this.rested < 0.5) return;
     this.rested = 0;
-    this.renderer.render(this.view === "road" && this.road ? this.road.scene : this.scene, this.camera);
+    const scene = this.view === "road" && this.road ? this.road.scene : this.scene;
+    if (this.look) this.look.render(scene);
+    else this.renderer.render(scene, this.camera);
   }
 
   /** Where a point in the scene is on the page, or null if it's behind the camera. */
@@ -206,20 +236,21 @@ function withoutChip(): boolean {
 }
 
 function lighting(): THREE.Light[] {
-  const moon = new THREE.DirectionalLight("#b4c2ff", 2.3);
+  const moon = new THREE.DirectionalLight("#b9c9f0", 1.9);
   moon.position.set(22, 36, 26);
   moon.castShadow = true;
   moon.shadow.mapSize.set(2048, 2048);
   Object.assign(moon.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 5, far: 90 });
   moon.shadow.bias = -0.0005;
   moon.shadow.normalBias = 0.06;
+  moon.shadow.radius = 3;
   const lamp = (x: number, y: number, z: number, power: number, reach: number, colour = "#ff9d4a") => {
     const light = new THREE.PointLight(colour, power, reach, 1.7);
     light.position.set(x, y, z);
     return light;
   };
   return [
-    new THREE.HemisphereLight("#7f8fe0", "#4a2a3a", 1.15),
+    new THREE.HemisphereLight("#6d7fa8", "#3b2c22", 0.9),
     moon,
     lamp(-6, 2.6, -7.3, 26, 10),
     lamp(0.5, 2.6, -7.3, 26, 10),
@@ -233,19 +264,4 @@ function lighting(): THREE.Light[] {
     lamp(-19.5, 3.4, 12.6, 60, 16),
     lamp(32.5, 3.4, 12.6, 60, 16),
   ];
-}
-
-function sky(): THREE.Group {
-  const group = new THREE.Group();
-  const random = seeded(99);
-  const at: number[] = [];
-  for (let i = 0; i < 700; i++) {
-    const a = random() * Math.PI * 2;
-    const up = random() * 1.2 - 0.55;
-    at.push(Math.cos(a) * 180, up * 150, Math.sin(a) * 180);
-  }
-  const stars = new THREE.BufferGeometry();
-  stars.setAttribute("position", new THREE.Float32BufferAttribute(at, 3));
-  group.add(new THREE.Points(stars, new THREE.PointsMaterial({ color: "#dfe4ff", size: 1.5, sizeAttenuation: false, fog: false })));
-  return group;
 }

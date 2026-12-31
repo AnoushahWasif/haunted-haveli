@@ -160,6 +160,28 @@ test("the road counts the trips, and a closed toll turns them back", async ({ pa
   await expect(page.getByRole("button", { name: "Follow the road" })).toBeFocused();
 });
 
+test("something on the road can be found from the notebook, and stays found", async ({ page }) => {
+  await open(page);
+  const road = page.getByRole("complementary", { name: "The road to Islamabad" });
+  const book = page.getByRole("dialog", { name: "Field notebook" });
+  await page.getByRole("button", { name: "Follow the road" }).click();
+  await road.getByRole("button", { name: "Field notebook: 0 of 16 found" }).click();
+  const faults = async () => (await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id);
+  expect(await faults()).toEqual([]);
+  await book.getByRole("button", { name: /Follow the smell of pulao/ }).click();
+  const note = page.getByRole("complementary", { name: "Savour Foods" });
+  await expect(note).toContainText("from Rs 490");
+  await expect(note).toContainText("December 2026");
+  await expect(note.getByRole("heading", { name: "Savour Foods" })).toBeFocused();
+  await expect(road).toBeHidden();
+  expect(await faults()).toEqual([]);
+  await page.keyboard.press("Escape");
+  await expect(note).toBeHidden();
+  await expect(road.getByRole("button", { name: "Field notebook: 1 of 16 found" })).toBeFocused();
+  await page.reload();
+  await expect(page.locator("#open-notebook")).toHaveText("Field notebook: 1 of 16 found");
+});
+
 test("sound is off until asked for", async ({ page }) => {
   await open(page);
   const sound = page.getByRole("button", { name: "Sound" });

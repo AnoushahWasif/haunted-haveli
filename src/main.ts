@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { clockTime } from "./clock.ts";
-import { loadNight, type Night, NIGHTS } from "./night.ts";
+import { loadNight, type Night, NightError, NIGHTS } from "./night.ts";
 import { poseAt } from "./path.ts";
 import { houseAt, PACE, type Placed, planNight, stayOf } from "./plan.ts";
 import { Ghosts } from "./scene/ghosts.ts";
@@ -153,7 +153,9 @@ async function chooseNight(date: string): Promise<void> {
     if (mine.signal.aborted) return;
     night = null;
     ghosts.clear();
-    status.textContent = `${problem instanceof Error ? problem.message : "The night didn’t load"}. Pick a night above to try again.`;
+    delete document.documentElement.dataset.ready;
+    const why = problem instanceof NightError ? ` (${problem.message})` : "";
+    status.textContent = `This night couldn’t be opened${why}. Pick a night above to try again.`;
   }
 }
 
@@ -213,11 +215,11 @@ speedButton.addEventListener("click", () => {
   speed = (speed + 1) % SPEEDS.length;
   const x = SPEEDS[speed] ?? 1;
   speedButton.textContent = `${x}×`;
-  speedButton.setAttribute("aria-label", x === 1 ? "Speed: normal" : `Speed: ${x} times`);
+  speedButton.setAttribute("aria-label", `${x}× speed`);
 });
 clock.addEventListener("input", () => {
   closeGhostQuietly();
-  t = Number(clock.value);
+  t = Math.min(Number(clock.value), LAST);
 });
 function closeGhostQuietly(): void {
   if (picked === null) return;

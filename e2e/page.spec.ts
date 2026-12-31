@@ -14,7 +14,36 @@ function complaints(page: Page): string[] {
 async function open(page: Page): Promise<void> {
   await page.goto("./");
   await expect(page.locator("html[data-ready='2019-10-31']")).toBeAttached();
+  const look = page.getByRole("button", { name: "Look around" });
+  if (await look.isVisible()) await look.click();
 }
+
+test("the first screen says what this is and starts the story", async ({ page }) => {
+  await page.goto("./");
+  const welcome = page.locator("#welcome");
+  await expect(welcome).toContainText("This house is a computer. The ghosts are hackers.");
+  await expect(page.locator("#controls")).toBeHidden();
+  expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id)).toEqual([]);
+  await page.getByRole("button", { name: "Start the story" }).click();
+  await expect(welcome).toBeHidden();
+  await expect(page.getByRole("region", { name: "The story of this night" })).toContainText("Think of this house as a computer");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#controls")).toBeVisible();
+});
+
+test("the story asked for before the night has loaded starts by itself", async ({ page }) => {
+  let go = (): void => {};
+  const held = new Promise<void>((done) => (go = done));
+  await page.route("**/nights/2019-10-31.json", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto("./");
+  await page.getByRole("button", { name: "Start the story" }).click();
+  await expect(page.locator("#story")).toBeHidden();
+  go();
+  await expect(page.locator("#story")).toBeVisible();
+});
 
 test("Halloween opens, plays and has no errors", async ({ page }) => {
   const errors = complaints(page);

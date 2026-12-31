@@ -16,6 +16,7 @@ import { Names } from "./ui/names.ts";
 import { Sound } from "./sound.ts";
 import { storyOf, type Switches } from "./story.ts";
 import { Teller } from "./ui/teller.ts";
+import { Welcome } from "./ui/welcome.ts";
 import { count } from "./words.ts";
 
 const LAST = NIGHT_SECONDS;
@@ -98,6 +99,12 @@ const teller = new Teller(
     paused = null;
     find("#open-story", HTMLButtonElement).focus({ preventScroll: true });
   },
+);
+/** Someone asked for the story before the night had loaded. */
+let storyWaits = false;
+const welcome = new Welcome(
+  () => (night ? startStory() : (storyWaits = true)),
+  () => play.focus({ preventScroll: true }),
 );
 const names = new Names(find("#names", HTMLElement), openGhost);
 
@@ -188,12 +195,16 @@ async function chooseNight(date: string): Promise<void> {
     if (!stage) {
       document.documentElement.classList.add("flat");
       status.textContent = "This device can’t draw the house, so here is the guest book.";
+      welcome.close();
       if (!book.open) book.showModal();
-    }
+    } else if (storyWaits) startStory();
+    storyWaits = false;
     document.documentElement.dataset.ready = date;
   } catch (problem) {
     if (mine.signal.aborted) return;
     night = null;
+    storyWaits = false;
+    welcome.close(); // the buttons to pick another night are behind it
     ghosts.clear();
     delete document.documentElement.dataset.ready;
     const why = problem instanceof NightError ? ` (${problem.message})` : "";
@@ -274,7 +285,7 @@ function closeGhostQuietly(): void {
   cameFrom = clock;
   closeGhost();
 }
-find("#open-story", HTMLButtonElement).addEventListener("click", () => {
+function startStory(): void {
   if (!night) return;
   closeGhost();
   guardPanel.close(false);
@@ -282,7 +293,8 @@ find("#open-story", HTMLButtonElement).addEventListener("click", () => {
   paused = { t, playing, guards: guardPanel.chosen };
   setPlaying(false);
   teller.start(storyOf(night, open));
-});
+}
+find("#open-story", HTMLButtonElement).addEventListener("click", startStory);
 const soundButton = find("#sound", HTMLButtonElement);
 soundButton.addEventListener("click", () => soundButton.setAttribute("aria-pressed", String(sound.toggle())));
 document.addEventListener("visibilitychange", () => sound.rest(document.hidden));
@@ -301,7 +313,10 @@ for (const button of document.querySelectorAll<HTMLButtonElement>("[data-close]"
 }
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape" || book.open || about.open) return;
-  if (teller.telling) teller.stop();
+  if (welcome.isOpen) {
+    welcome.close();
+    play.focus({ preventScroll: true });
+  } else if (teller.telling) teller.stop();
   else if (guardPanel.isOpen) guardPanel.close();
   else closeGhost();
 });
@@ -311,6 +326,7 @@ let down: { x: number; y: number } | null = null;
 canvas.addEventListener("pointerdown", (e) => (down = { x: e.clientX, y: e.clientY }));
 canvas.addEventListener("pointerup", (e) => {
   if (!stage || !down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 7) return;
+  if (welcome.isOpen) return;
   const index = ghosts.at(stage.rayAt(e.clientX, e.clientY));
   if (index === null) closeGhost();
   else openGhost(index);

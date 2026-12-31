@@ -49,6 +49,15 @@ header::before { content: ""; position: fixed; inset: 0 0 auto; height: 230px; z
 #extras #open-story { background: #f3e3bd; border-color: #f3e3bd; color: #2a1a10; }
 #extras #sound[aria-pressed="true"] { background: var(--gold); }
 #story { position: fixed; left: 50%; bottom: 32px; transform: translateX(-50%); width: min(680px, calc(100vw - 20px)); padding: 20px 24px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; }
+#welcome { position: fixed; left: 50%; bottom: 40px; transform: translateX(-50%); width: min(720px, calc(100vw - 20px)); padding: 26px 30px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; }
+#welcome h2 { font-size: 32px; color: var(--gold); text-wrap: balance; }
+#welcome p { margin: 10px 0 20px; font-size: 19px; }
+#welcome .row { display: flex; flex-wrap: wrap; gap: 10px; }
+#welcome button { min-height: 52px; padding: 0 24px; font-size: 17px; }
+#welcome-story { background: var(--gold); border-color: var(--gold); color: #2a1a10; }
+#welcome-story:hover { background: #ffe3b0; }
+/* One thing at a time: the controls wait until someone has picked a way in. */
+.welcoming #controls, .welcoming #counts, .welcoming #extras, .welcoming #nights, .welcoming #hint, .welcoming #names { display: none; }
 #story-words { margin: 0 0 14px; font: 400 21px/1.45 var(--serif); min-height: 3.9em; }
 #story .row { display: flex; align-items: center; gap: 10px; }
 #story-step { color: var(--soft); margin-right: auto; font-size: 14px; }
@@ -134,6 +143,8 @@ dialog p, dialog li { max-width: 66ch; }
 /* No 3D: the guest book is the page. */
 .flat #scene, .flat #names, .flat #extras, .flat #controls, .flat #counts, .flat #hint { display: none; }
 
+/* On a wide screen the way in stands beside the gate, not over it. */
+@media (min-width: 1101px) { #welcome { left: auto; right: 32px; transform: none; width: 440px; } }
 @media (max-width: 1100px) {
   #controls { flex-wrap: wrap; }
   #track { order: 9; flex: 1 0 100%; }
@@ -149,6 +160,10 @@ dialog p, dialog li { max-width: 66ch; }
   #nights, #extras { gap: 6px; }
   #extras button { flex: 1 1 auto; padding: 0 6px; font-size: 13px; white-space: nowrap; }
   #story { bottom: 10px; padding: 16px; }
+  #welcome { bottom: 10px; padding: 18px; }
+  #welcome h2 { font-size: 25px; }
+  #welcome p { font-size: 17px; margin-bottom: 16px; }
+  #welcome button { flex: 1 1 auto; padding: 0 14px; }
   #story-words { font-size: 18px; min-height: 5.8em; }
   #nights button { flex: 1; padding: 0 6px; font-size: 13px; }
   #counts { left: 10px; right: 10px; bottom: 136px; padding: 9px 12px; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 6px; }

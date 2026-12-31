@@ -1,4 +1,5 @@
 import type { Guard, Night } from "../night.ts";
+import type { Switches } from "../story.ts";
 import { count } from "../words.ts";
 import { el, find } from "./dom.ts";
 
@@ -53,6 +54,22 @@ export class GuardPanel {
 
   get isOpen(): boolean {
     return !this.panel.hidden;
+  }
+
+  /** Turn exactly these on, as the story does. */
+  set(switches: Switches): void {
+    this.on.clear();
+    for (const id of switches) this.on.add(id);
+    this.panel.querySelectorAll('[role="switch"]').forEach((button, i) => {
+      const id = SWITCHES[i]?.id;
+      button.setAttribute("aria-checked", String(!!id && this.on.has(id)));
+    });
+    this.tell();
+    this.changed(guardFor(this.on));
+  }
+
+  get chosen(): Switches {
+    return [...this.on];
   }
 
   show(night: Night): void {

@@ -93,6 +93,33 @@ test("turning on guards keeps ghosts out", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Guards on: 3" })).toBeFocused();
 });
 
+test("the story runs from start to end and puts everything back", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  const time = (await page.locator("#time").textContent()) ?? "";
+  await page.getByRole("button", { name: "Tell me the story" }).click();
+  const story = page.getByRole("region", { name: "The story of this night" });
+  await expect(story).toContainText("fake server");
+  for (let i = 0; i < 6; i++) await page.keyboard.press("Enter");
+  await expect(story).toContainText("444 of the 446");
+  expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id)).toEqual([]);
+  await page.keyboard.press("Enter");
+  await story.getByRole("button", { name: "Explore the house" }).click();
+  await expect(story).toBeHidden();
+  await expect(page.locator("#time")).toHaveText(time);
+  await expect(page.getByRole("button", { name: "Guard the house" })).toBeVisible();
+});
+
+test("sound is off until asked for", async ({ page }) => {
+  await open(page);
+  const sound = page.getByRole("button", { name: "Sound" });
+  await expect(sound).toHaveAttribute("aria-pressed", "false");
+  await sound.click();
+  await expect(sound).toHaveAttribute("aria-pressed", "true");
+  await sound.click();
+  await expect(sound).toHaveAttribute("aria-pressed", "false");
+});
+
 test("an attacker's HTML stays text", async ({ page }) => {
   await page.route("**/nights/2019-10-31.json", async (route) => {
     const night = await (await route.fetch()).json();
@@ -153,7 +180,7 @@ test("no accessibility faults on the page, a card or the dialogs", async ({ page
 
 test("nothing spills off the side", async ({ page }) => {
   await open(page);
-  const boxes = await page.locator("header, #open-guards, #counts, #controls, #controls button").evaluateAll((all) => all.map((e) => e.getBoundingClientRect()).map((r) => [r.left, r.right]));
+  const boxes = await page.locator("header, #extras button, #counts, #controls, #controls button").evaluateAll((all) => all.map((e) => e.getBoundingClientRect()).map((r) => [r.left, r.right]));
   const width = page.viewportSize()?.width ?? 0;
   for (const [left, right] of boxes) {
     expect(left).toBeGreaterThanOrEqual(0);

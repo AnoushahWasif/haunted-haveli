@@ -101,7 +101,7 @@ flowchart LR
 
 A Python pipeline turns the raw recordings into one JSON file per night. It uses [home-security-lab](https://github.com/AnoushahWasif/home-security-lab), my honeypot log project, to rebuild sessions and tag techniques. The explanations are written by rules, not by an AI model, and a command no rule knows says so. That's 2 of 2,276.
 
-The site is static. What the house looks like depends only on the time on the clock, so you can drag it both ways and the tests can check the house without a browser. The haveli, the lane and the road are built in code, with no 3D models. Brick, plaster, wood, stone and grass are photographs from [Poly Haven](https://polyhaven.com/), 1.8 MB in all. If one doesn't load, the painted version stays. Laptops with a graphics chip also get soft shadows in the corners and a glow round the lamps; phones skip both.
+The site is static. What the house looks like depends only on the time on the clock, so you can drag it both ways and the tests can check the house without a browser. The haveli, the lane, the landmarks and the restaurants are built in code. The animals, buses, trucks and rickshaws are 3D scans and models by other people, shrunk to 2.5 MB in all ([credits](#animals-and-vehicles)). If one doesn't load, its star and its page in the notebook are still there. Brick, plaster, wood, stone and grass are photographs from [Poly Haven](https://polyhaven.com/), 1.8 MB in all. If one doesn't load, the painted version stays. Laptops with a graphics chip also get soft shadows in the corners and a glow round the lamps; phones skip both.
 
 **Safety.** The commands were typed by attackers, so they are treated as hostile: they only ever go on the page as text, under a strict Content-Security-Policy. Addresses, keys and the passwords attackers set are replaced with labels, a guessed password is listed only if at least 25 computers tried it, and the pipeline refuses to write a file that still has one. No malware is stored, linked or run.
 
@@ -122,6 +122,8 @@ npm test           # unit tests
 npm run e2e        # browser tests (npx playwright install chromium first)
 ```
 
+The small model files are in the repo too. `node tools/models/bake.mjs FOLDER` makes them again from the originals, which you download from the links in the credits.
+
 The night files are in the repo. To rebuild them from the recordings (needs [uv](https://docs.astral.sh/uv/), takes about 3 minutes after the download):
 
 ```sh
@@ -139,13 +141,15 @@ src/path.ts     where each ghost stands and what it's doing
 src/scene/      the haveli, the mohalla, the ghosts, the road
 src/road.ts     who is on the road at a given time
 src/finds.ts    what is hidden along the road, with sources
+public/models/  animals and vehicles, made small
+tools/models/   what makes them small
 src/ui/         ghost card, guest book, name tags
 e2e/            browser tests, laptop and phone size
 ```
 
 ## Tests
 
-82 unit tests for the site, 67 for the pipeline, and 17 browser tests run at two screen sizes. The browser tests check that each night ends on the recorded number of tries, that HTML typed by an attacker stays text, that a damaged night file gives a clear message, and that axe finds no accessibility faults. They run again on the live site after each deploy.
+108 unit tests for the site, 67 for the pipeline, and 18 browser tests run at two screen sizes. The browser tests check that each night ends on the recorded number of tries, that HTML typed by an attacker stays text, that a damaged night file gives a clear message, that no model has a broken point, and that axe finds no accessibility faults. They run again on the live site after each deploy.
 
 ## Limits
 
@@ -154,6 +158,8 @@ e2e/            browser tests, laptop and phone size
 - One ghost is one address. That's usually a hacked computer, so it says nothing about who was behind it, and the site shows no countries.
 - Most visits last seconds. Ghosts stay longer on screen than they did, and only some fit at once. The counters include everyone.
 - Restaurant prices come from menu sites, not from the restaurants, and go out of date.
+- Some animals are a close relative reshaped and painted to match, not a scan of the species itself. They are also drawn far bigger than life, so you can find them.
+- The restaurants are small buildings in the right style, not copies of the real ones.
 - The house follows old Lahore havelis in general. It isn't a copy of a real building. The landmarks on the road are small, simplified versions, and a drive of over 300 km takes half a minute.
 
 ## Data
@@ -162,6 +168,27 @@ e2e/            browser tests, laptop and phone size
 
 The photographed surfaces are [CC0](https://creativecommons.org/publicdomain/zero/1.0/) from Poly Haven: medieval_red_brick, worn_brick_floor, patterned_brick_floor_02, white_plaster_rough_01, wood_table_worn, leafy_grass, dirt, asphalt_02 and seaworn_sandstone_brick, shrunk and recoloured.
 
+### Animals and vehicles
+
+These started as scans and models that other people share. I made them smaller and changed some into a close relative, because I couldn't find an open scan of every species. All are [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), except the buzzard, which is CC0.
+
+| On the road | Made from | By | Changed |
+|---|---|---|---|
+| Black kite | [Rough-legged buzzard](https://sketchfab.com/3d-models/e440e7d726f3411aa81ae37b10357124) | Virtual Museums of Małopolska | darkened, tail forked |
+| Spotted owlet | [Eastern Screech Owl](https://sketchfab.com/3d-models/1b34de1b8208495abb37b4b629c1f8a3) | Innovation Studio | greyed a little |
+| Indian grey hornbill | [Sage Grouse](https://sketchfab.com/3d-models/de11e621287842619196e18ea0a155f8) | Innovation Studio | slimmed, greyed, beak added |
+| Flying foxes | [Bat, Kelelawar](https://sketchfab.com/3d-models/01a0487f34fd4c6598159d2c55259dca) | denys4624 | wings folded |
+| Leopard | [Bobcat](https://sketchfab.com/3d-models/c478395f3d5f4effa62224aadf2bb89c) | Innovation Studio | leopard coat and tail added |
+| Rhesus monkey | [Realsitic Monkey](https://sketchfab.com/3d-models/50e4b1da03494429b1265fc095f2c530) | TdoubleU8 | fur colour warmed |
+| Porcupine | [Guinea pig](https://sketchfab.com/3d-models/e2613341a1664ddfbaccdbb9fb8ee362) | Jom | darkened, quills added |
+| Kalij pheasant | [190402 Pheasant](https://sketchfab.com/3d-models/65d2444648ce4bd8850525de1b8bacee) | clementvalla1 | recoloured |
+| Barking deer | [Black-fronted Duiker, taxidermy NSMT-M32047](https://sketchfab.com/3d-models/4ee6963010244d129517b264b9525f6f) | Kent MORI @rojohaku | antlers added |
+| Buses | [Bus USSR - low](https://sketchfab.com/3d-models/c7cb694adeea44b2accb97946fb5d5e7) | Milionna | only made smaller |
+| Trucks | [Paki Low Poly Truck](https://sketchfab.com/3d-models/b2d83b8170344f8eb4898eccd4032737) | Muhammad Ali | back panel redrawn |
+| Rickshaws | [Low poly QINGQI Rickshaw for Mobile games](https://sketchfab.com/3d-models/99a87f79f5bb45ab83d6379d98cf9838) | Junaid_shakoor | only made smaller |
+
+The Innovation Studio scans are of specimens at the Carnegie Museum of Natural History, and the deer is at the National Museum of Nature and Science in Tokyo.
+
 ## License
 
-Code: [MIT](LICENSE).
+Code: [MIT](LICENSE). The recordings, models and photographs keep their own licences, above.

@@ -1,1 +1,3 @@
-body { margin: 0; background: #0d1433; color: #fdf1d8; }
+body { margin: 0; background: #101838; color: #fdf1d8; overflow: hidden; }
+#scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+h1 { position: fixed; margin: 0; left: 28px; top: 20px; font: 40px Georgia, serif; }

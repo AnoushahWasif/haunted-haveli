@@ -1,5 +1,11 @@
-/** Picture sharpness, stepped down when a device can't keep up. */
-const STEPS = [2, 1.3, 1, 0.65];
+/** What a device gets, stepped down when it can't keep up: sharpness, then the camera effects. */
+const STEPS = [
+  { ratio: 2, look: true },
+  { ratio: 1.3, look: true },
+  { ratio: 1.3, look: false },
+  { ratio: 1, look: false },
+  { ratio: 0.65, look: false },
+];
 const SLOW = 1 / 24;
 const WATCH = 24;
 
@@ -26,12 +32,21 @@ export class Quality {
     this.step = STEPS.length - 1;
   }
 
-  ratio(device: number): number {
-    return Math.min(device, STEPS[this.step] ?? 1);
+  /** Phones have the pixels of a laptop and a fraction of the power. */
+  startPlain(): void {
+    this.step = STEPS.findIndex((s) => !s.look);
   }
 
-  /** Moving shadows are the first thing to go. */
+  ratio(device: number): number {
+    return Math.min(device, STEPS[this.step]?.ratio ?? 1);
+  }
+
+  get look(): boolean {
+    return STEPS[this.step]?.look ?? false;
+  }
+
+  /** Moving shadows go before the picture gets blurry. */
   get shadowsMove(): boolean {
-    return this.step < 2;
+    return this.step < 3;
   }
 }

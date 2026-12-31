@@ -17,10 +17,20 @@ export const COLOURS: Record<Kind, string> = {
 const wave = { value: 0 };
 
 function shroud(): THREE.BufferGeometry {
-  const g = lathe(
-    [[0.66, 0], [0.63, 0.3], [0.57, 0.7], [0.51, 1.1], [0.49, 1.45], [0.42, 1.78], [0.28, 2], [0.12, 2.1], [0, 2.12]],
-    30,
+  const outline = new THREE.SplineCurve(
+    [[0.7, 0], [0.62, 0.3], [0.54, 0.7], [0.47, 1.1], [0.45, 1.45], [0.4, 1.78], [0.28, 2], [0.12, 2.1], [0, 2.12]].map(([x = 0, y = 0]) => new THREE.Vector2(x, y)),
   );
+  const g = lathe(outline.getPoints(30).map((p): [number, number] => [Math.max(p.x, 0), p.y]), 72);
+  // folds, as in a sheet: deep at the hem and gone by the shoulders
+  const at = g.getAttribute("position");
+  for (let i = 0; i < at.count; i++) {
+    const [x, y, z] = [at.getX(i), at.getY(i), at.getZ(i)];
+    const a = Math.atan2(z, x);
+    const loose = THREE.MathUtils.clamp(1 - y / 1.7, 0, 1);
+    const fold = 1 + loose * (0.09 * Math.sin(a * 9 + y * 1.3) + 0.05 * Math.sin(a * 5 - y * 2));
+    at.setXYZ(i, x * fold, y - loose * loose * 0.05 * Math.sin(a * 9), z * fold);
+  }
+  g.computeVertexNormals();
   return g;
 }
 
@@ -28,9 +38,7 @@ const shapes = {
   body: shroud(),
   arm: new THREE.CapsuleGeometry(0.12, 0.46, 4, 9).translate(0, -0.28, 0),
   eye: new THREE.SphereGeometry(0.085, 10, 8).scale(1, 1.35, 0.6),
-  shine: new THREE.SphereGeometry(0.026, 6, 5),
   mouth: new THREE.SphereGeometry(0.085, 10, 8).scale(1, 1.4, 0.5),
-  cheek: new THREE.CircleGeometry(0.075, 10),
   stick: new THREE.CylinderGeometry(0.04, 0.04, 1.5, 6),
   blade: new THREE.BoxGeometry(0.36, 0.44, 0.05),
   // jharoo: the short hand broom
@@ -50,7 +58,6 @@ const solid = (color: string, more: THREE.MeshStandardMaterialParameters = {}) =
 
 const surfaces = {
   ink: new THREE.MeshBasicMaterial({ color: "#1c1130" }),
-  white: new THREE.MeshBasicMaterial({ color: "#ffffff" }),
   wood: solid("#7a4b2a"),
   steel: solid("#b9c3d2", { metalness: 0.5, roughness: 0.35 }),
   brass: solid("#e0aa45", { metalness: 0.6, roughness: 0.35 }),
@@ -93,7 +100,7 @@ class Figure {
     this.cloth = new THREE.MeshStandardMaterial({
       color: colour,
       emissive: colour,
-      emissiveIntensity: 0.42,
+      emissiveIntensity: 0.3,
       transparent: true,
       roughness: 0.55,
       side: THREE.DoubleSide,
@@ -101,15 +108,28 @@ class Figure {
     this.cloth.onBeforeCompile = (shader) => {
       shader.uniforms.wave = wave;
       shader.vertexShader = shader.vertexShader
-        .replace("#include <common>", "#include <common>\nuniform float wave;")
+        .replace("#include <common>", "#include <common>\nuniform float wave;\nvarying float vHigh;")
         .replace(
           "#include <begin_vertex>",
           `#include <begin_vertex>
+          vHigh = position.y;
           float hem = 1.0 - smoothstep(0.0, 0.9, position.y);
           float around = atan(position.z, position.x);
           transformed.y += hem * hem * sin(around * 6.0 + wave * 2.4) * 0.15;
           transformed.xz *= 1.0 + hem * 0.07 * sin(around * 3.0 - wave * 1.7);`,
         );
+    };
+    // thin in the middle and bright round the edge, the way light catches a veil
+    const edge = this.cloth.onBeforeCompile;
+    this.cloth.onBeforeCompile = (shader, renderer) => {
+      edge(shader, renderer);
+      shader.fragmentShader = shader.fragmentShader.replace(
+        "#include <opaque_fragment>",
+        `float rim = pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 1.6);
+        outgoingLight += emissive * rim * 1.1;
+        diffuseColor.a *= mix(0.72, 1.0, rim) * smoothstep(-0.1, 0.5, vHigh);
+        #include <opaque_fragment>`,
+      ).replace("#include <common>", "#include <common>\nvarying float vHigh;");
     };
     this.light = new THREE.MeshBasicMaterial({
       color: colour, map: glow, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
@@ -121,12 +141,8 @@ class Figure {
       return mesh;
     };
     put(shapes.body, this.cloth, this.lean).castShadow = true;
-    const cheeks = new THREE.MeshBasicMaterial({ color: "#ff7a94", transparent: true, opacity: 0.4 });
     for (const side of [-1, 1]) {
       put(shapes.eye, surfaces.ink, this.lean, side * 0.17, 1.6, 0.42);
-      put(shapes.shine, surfaces.white, this.lean, side * 0.17 + 0.03, 1.64, 0.475);
-      const cheek = put(shapes.cheek, cheeks, this.lean, side * 0.29, 1.45, 0.42);
-      cheek.rotation.y = side * 0.6;
     }
     put(shapes.mouth, surfaces.ink, this.lean, 0, 1.36, 0.485);
     this.arms = [-1, 1].map((side) => {
@@ -184,7 +200,7 @@ class Figure {
     this.lean.position.y = 0.12 + Math.sin(beat * 1.8) * 0.09;
     this.lean.rotation.set(pose.act ? 0 : 0.16, 0, Math.sin(beat * 1.1) * 0.04);
     this.cloth.opacity = 0.9 * pose.fade;
-    this.cloth.emissiveIntensity = picked ? 0.75 : 0.42;
+    this.cloth.emissiveIntensity = picked ? 0.6 : 0.3;
     this.light.opacity = pose.fade * (picked ? 0.75 : 0.42);
     // Eyes, tools and flowers aren't see-through, so they come and go with the fade.
     this.lean.visible = pose.fade > 0.04;

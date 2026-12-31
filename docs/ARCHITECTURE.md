@@ -71,6 +71,8 @@ The house remembers. Boxes, holes and changed locks stay until the end of the ni
 
 9. **Decoration never looks like data.** The animals and restaurants are in their own file, carry their own sources and never appear in the haveli. A price can't be added without the date it was listed: a test fails.
 
+10. **Photographs over paint, never instead of it.** The scene starts with surfaces painted in code and swaps in photographs as they arrive. Nothing waits for them, and a missing file changes only the look. Camera effects load last, only with a graphics chip, and are the first thing dropped when frames get slow.
+
 ## Privacy and safety
 
 | Threat | Example | What stops it |

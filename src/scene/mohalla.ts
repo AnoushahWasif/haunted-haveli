@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { Builder } from "./haveli.ts";
-import { archTrim, archWall, lathe } from "./kit.ts";
+import { archTrim, archWall, lathe, scaleUv } from "./kit.ts";
+import { wear } from "./surfaces.ts";
 import * as paint from "./textures.ts";
 import { seeded } from "./textures.ts";
 
@@ -26,7 +27,7 @@ interface House {
 }
 
 function materials(b: Builder) {
-  const tinted = (color: string) => new THREE.MeshStandardMaterial({ color, map: b.m.plaster.map, roughness: 0.95 });
+  const tinted = (color: string) => wear(new THREE.MeshStandardMaterial({ color, map: b.m.plaster.map, roughness: 0.95 }), "plaster", 5);
   const flat = (color: string, more: THREE.MeshStandardMaterialParameters = {}) =>
     new THREE.MeshStandardMaterial({ color, roughness: 0.8, ...more });
   const sign = (text: string, ground: string, ink: string) => new THREE.MeshBasicMaterial({ map: paint.sign(text, ground, ink) });
@@ -39,9 +40,9 @@ function materials(b: Builder) {
     cream: tinted("#cdbfa6"),
     far: tinted("#7a6a72"),
     farWarm: tinted("#8a6656"),
-    paving: new THREE.MeshStandardMaterial({ map: b.m.lane.map, color: "#cbb8b0", roughness: 1 }),
+    paving: wear(new THREE.MeshStandardMaterial({ map: b.m.lane.map, color: "#cbb8b0", roughness: 0.9 }), "paving", 3.6),
     marble: flat("#e6dfd2", { roughness: 0.5 }),
-    sandstone: flat("#b95c43"),
+    sandstone: wear(flat("#b95c43"), "sandstone", 4, 1, "#b8573f"),
     steel: flat("#8b929c", { metalness: 0.5, roughness: 0.4 }),
     orange: flat("#ef8a22"),
     apple: flat("#c8322f"),
@@ -91,7 +92,7 @@ class Mohalla {
 
   private paving(): void {
     const { kit, m } = this.b;
-    kit.add(new THREE.CircleGeometry(74, 48), m.earth, 5, -0.36, -4, -Math.PI / 2);
+    kit.add(scaleUv(new THREE.CircleGeometry(74, 48), 148, 148), m.earth, 5, -0.36, -4, -Math.PI / 2);
     kit.box(76, 0.3, 58, this.own.paving, 6, -0.21, 0);
     // open drains down the side lanes
     for (const x of [-14.4, 25.7]) kit.box(0.3, 0.04, 24, m.black, x, -0.05, -1.6);
@@ -259,7 +260,7 @@ class Mohalla {
       }
     }
     if (goods === "paan") {
-      for (let i = 0; i < 7; i++) kit.add(new THREE.SphereGeometry(0.1, 7, 5).scale(1.2, 0.35, 1), m.leaf, -0.9 + i * 0.3, 0.95, 1.05);
+      for (let i = 0; i < 7; i++) kit.add(new THREE.SphereGeometry(0.1, 7, 5).scale(1.2, 0.35, 1), m.pad, -0.9 + i * 0.3, 0.95, 1.05);
       for (let i = 0; i < 12; i++) kit.box(0.05, 0.55, 0.02, i % 2 ? own.apple : m.chrome, -1.3 + i * 0.235, 2.2, 1.3);
     }
   }

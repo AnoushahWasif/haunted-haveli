@@ -1,10 +1,12 @@
 import * as THREE from "three";
 import type { Notebook } from "../finds.ts";
 import { type Heading, HEADINGS, TOLL_AT, type Toll, type Vehicle } from "../road.ts";
+import { clump, leafPaints, pineTree } from "./leaves.ts";
 import { Finds, SPOTS } from "./finds.ts";
 import { Kit, lathe } from "./kit.ts";
 import { alamgiriGate, badshahi, faisalMosque, gantry, landmarkPaints, minarEPakistan, type Paints, tollPlaza } from "./landmarks.ts";
 import { many, painted } from "./left.ts";
+import { wear } from "./surfaces.ts";
 import { seeded } from "./textures.ts";
 
 /** Lahore on the left, Islamabad on the right. Three hundred odd kilometres, squeezed. */
@@ -34,30 +36,41 @@ function ground(x: number, z: number): number {
 function land(): THREE.Mesh {
   const wide = 190;
   const deep = 132;
-  const sheet = new THREE.PlaneGeometry(wide, deep, 150, 104).rotateX(-Math.PI / 2).translate(0, 0, 12);
-  const corners = sheet.getAttribute("position");
-  for (let i = 0; i < corners.count; i++) corners.setY(i, ground(corners.getX(i), corners.getZ(i)));
-  const g = sheet.toNonIndexed();
+  const g = new THREE.PlaneGeometry(wide, deep, 190, 132).rotateX(-Math.PI / 2).translate(0, 0, 12);
   const at = g.getAttribute("position");
+  const uv = g.getAttribute("uv");
   const colours = new Float32Array(at.count * 3);
   const c = new THREE.Color();
   const random = seeded(5);
-  // two triangles at a time, one colour each, so the fields have straight edges
-  for (let i = 0; i < at.count; i += 6) {
-    const x = (at.getX(i) + at.getX(i + 4)) / 2;
-    const z = (at.getZ(i) + at.getZ(i + 4)) / 2;
+  // Punjab in late October: rice stubble, turned earth and some green, in uneven plots
+  const plots = Array.from({ length: 150 }, () => ({
+    x: (random() - 0.5) * wide, z: 12 + (random() - 0.5) * deep, turn: random() * 0.5,
+    colour: new THREE.Color(["#8d8f5c", "#a08f62", "#7c8a55", "#8a7656", "#93955f"][Math.floor(random() * 5)]),
+  }));
+  const hills = new THREE.Color("#55694a");
+  const bank = new THREE.Color("#8f7f66");
+  for (let i = 0; i < at.count; i++) {
+    const x = at.getX(i);
+    const z = at.getZ(i);
     const y = ground(x, z);
-    // Punjab's square fields, in rice stubble and green; then scrub and pine up the hills
-    const field = Math.abs(Math.floor(x / 5.2) * 7 + Math.floor(z / 4.4) * 13) % 5;
-    c.set(["#5f7a3c", "#8a7a3f", "#4d6e3a", "#a08a48", "#567a42"][field] ?? "#5f7a3c");
-    if (y > 1.2) c.lerp(new THREE.Color("#2f5a3a"), Math.min((y - 1.2) / 3, 1));
-    if (y < -1) c.set("#8f7a58");
-    c.multiplyScalar(0.7 + random() * 0.1);
-    for (let k = i; k < i + 6; k++) colours.set([c.r, c.g, c.b], k * 3);
+    at.setY(i, y);
+    uv.setXY(i, x, z);
+    let near = Infinity;
+    for (const p of plots) {
+      const far = Math.max(Math.abs(x - p.x + (z - p.z) * p.turn), Math.abs(z - p.z) * 1.3);
+      if (far < near) {
+        near = far;
+        c.copy(p.colour);
+      }
+    }
+    if (y > 0.6) c.lerp(hills, Math.min((y - 0.6) / 2.5, 1));
+    if (y < -0.8) c.lerp(bank, Math.min((-0.8 - y) * 2, 1));
+    c.multiplyScalar(2.1 + random() * 0.3); // the photo on top darkens it again
+    colours.set([c.r, c.g, c.b], i * 3);
   }
   g.setAttribute("color", new THREE.BufferAttribute(colours, 3));
   g.computeVertexNormals();
-  const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true }));
+  const mesh = new THREE.Mesh(g, wear(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), "grass", 5, 1.2));
   mesh.receiveShadow = true;
   return mesh;
 }
@@ -66,15 +79,21 @@ function land(): THREE.Mesh {
 function strip(a: number, b: number, y: number, colour: string, dashes = false): THREE.Mesh {
   const steps = 260;
   const at: number[] = [];
+  const uv: number[] = [];
   const faces: number[] = [];
+  const long = ROUTE.getLength();
   for (let i = 0; i <= steps; i++) {
     const p = ROUTE.getPointAt(i / steps);
     const d = ROUTE.getTangentAt(i / steps);
-    for (const side of [a, b]) at.push(p.x - d.z * side, y, p.z + d.x * side);
+    for (const side of [a, b]) {
+      at.push(p.x - d.z * side, y, p.z + d.x * side);
+      uv.push((i / steps) * long, side);
+    }
     if (i < steps && !(dashes && i % 3)) faces.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(at, 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(faces);
   g.computeVertexNormals();
   const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: colour, roughness: 0.95, side: THREE.DoubleSide }));
@@ -143,16 +162,16 @@ export class Road {
   private toll: Toll = "open";
   private readonly river: THREE.MeshStandardMaterial;
 
-  constructor(sky: THREE.Object3D, notebook: Notebook) {
-    this.scene.add(sky, land(), ...lights());
+  constructor(notebook: Notebook) {
+    this.scene.add(land(), ...lights());
     this.scene.add(
       strip(-HALF - 0.35, HALF + 0.35, 0.03, "#8d8378"),
-      strip(-HALF, HALF, 0.06, "#35323f"),
+      this.tarmac(),
       strip(-0.16, 0.16, 0.1, "#4f7a45"),
       strip(-LANE - 0.04, -LANE + 0.04, 0.09, "#f4ecd8", true),
       strip(LANE - 0.04, LANE + 0.04, 0.09, "#f4ecd8", true),
     );
-    this.river = new THREE.MeshStandardMaterial({ color: "#2c6d86", emissive: "#0f2c44", emissiveIntensity: 0.7, roughness: 0.2 });
+    this.river = new THREE.MeshStandardMaterial({ color: "#2b5260", roughness: 0.16, metalness: 0.35 });
     const water = new THREE.Mesh(new THREE.PlaneGeometry(9, 132).rotateX(-Math.PI / 2), this.river);
     water.position.set(RIVER_X, -1.12, 12);
     this.scene.add(water, this.places());
@@ -225,10 +244,9 @@ export class Road {
 
   private trees(kit: Kit): void {
     const random = seeded(77);
-    const trunk = new THREE.MeshStandardMaterial({ color: "#5a3b26", roughness: 1 });
-    const leaves = ["#3d7a45", "#2f6a3f", "#4f8a48"].map((color) => new THREE.MeshStandardMaterial({ color, roughness: 1, flatShading: true }));
-    const pine = new THREE.MeshStandardMaterial({ color: "#234f38", roughness: 1, flatShading: true });
-    for (let i = 0; i < 190; i++) {
+    const trunk = wear(new THREE.MeshStandardMaterial({ color: "#5a3b26", roughness: 1 }), "wood", 0.6, 1.5, "#7d6350");
+    const { leaf, leafDark, pine } = leafPaints();
+    for (let i = 0; i < 300; i++) {
       const x = -80 + random() * 160;
       const z = -34 + random() * 66;
       const y = ground(x, z);
@@ -239,10 +257,13 @@ export class Road {
       if (near || built || hides || y < -0.8) continue;
       const k = 0.7 + random() * 0.7;
       if (y > 1.5) {
-        kit.add(new THREE.ConeGeometry(0.8 * k, 2.6 * k, 6), pine, x, y + 1.5 * k, z);
+        kit.add(pineTree(4 * k, i), pine, x, y, z);
+        kit.add(new THREE.CylinderGeometry(0.04, 0.13 * k, 3.4 * k, 5), trunk, x, y + 1.7 * k, z);
       } else {
-        kit.add(new THREE.CylinderGeometry(0.1, 0.14, 1.1 * k, 5), trunk, x, y + 0.5 * k, z);
-        kit.add(new THREE.IcosahedronGeometry(0.95 * k, 0), leaves[i % 3] ?? pine, x, y + 1.6 * k, z, random(), random());
+        kit.add(new THREE.CylinderGeometry(0.08 * k, 0.16 * k, 1.6 * k, 6), trunk, x, y + 0.7 * k, z);
+        for (const [dx, up, dz, r] of [[0, 2.2, 0, 1], [0.6, 1.7, 0.25, 0.7], [-0.55, 1.8, -0.3, 0.75]] as const) {
+          kit.add(clump(r * k, i + Math.round(r * 100), 18), i % 3 ? leaf : leafDark, x + dx * k, y + up * k, z + dz * k);
+        }
       }
     }
   }
@@ -274,6 +295,12 @@ export class Road {
     this.barriers.push(barrier);
     spot.add(barrier);
     this.scene.add(spot);
+  }
+
+  private tarmac(): THREE.Mesh {
+    const road = strip(-HALF, HALF, 0.06, "#35323f");
+    wear(road.material as THREE.MeshStandardMaterial, "asphalt", 3, 0.7, "#6b6a70");
+    return road;
   }
 
   setToll(toll: Toll): void {
@@ -317,7 +344,7 @@ export class Road {
 }
 
 function lights(): THREE.Light[] {
-  const moon = new THREE.DirectionalLight("#c3ceff", 2);
+  const moon = new THREE.DirectionalLight("#c2d0f2", 2);
   moon.position.set(-24, 46, 40);
   moon.castShadow = true;
   moon.shadow.mapSize.set(2048, 2048);
@@ -330,7 +357,7 @@ function lights(): THREE.Light[] {
     return light;
   };
   return [
-    new THREE.HemisphereLight("#93a2ee", "#5a3a34", 1.5),
+    new THREE.HemisphereLight("#7a8cb4", "#40342a", 1.15),
     moon,
     glow(-35, 9, 1, 190, 34),
     glow(-60, 6, -4, 90, 24),

@@ -17,9 +17,18 @@ describe("picture quality", () => {
 
   it("gets lighter when frames are slow, and stops at the last step", () => {
     const q = new Quality();
-    expect(run(q, 0.1, 500)).toBe(3);
+    expect(run(q, 0.1, 500)).toBe(4);
     expect(q.ratio(2)).toBeLessThan(1);
     expect(q.shadowsMove).toBe(false);
+    expect(q.look).toBe(false);
+  });
+
+  it("starts a phone without camera effects, but with moving shadows", () => {
+    const q = new Quality();
+    expect(q.look).toBe(true);
+    q.startPlain();
+    expect(q.look).toBe(false);
+    expect(q.shadowsMove).toBe(true);
   });
 
   it("can start light, for a machine with no graphics chip", () => {

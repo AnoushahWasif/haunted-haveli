@@ -29,7 +29,7 @@ Every ghost, command and number comes from a public recording. None of it is inv
 
 ## Would a defence have helped?
 
-![The gate shut and barred, a watchman beside it, and seven ghosts stuck outside](docs/guards.jpg)
+![The gate shut and barred, a watchman beside it, and ghosts stuck outside](docs/guards.jpg)
 
 Attack maps show you the attacks. This one also lets you do something about them: switch on a defence, and the ghosts it would have stopped are left standing at the gate. Their boxes, locks and holes vanish from the house.
 
@@ -101,7 +101,7 @@ flowchart LR
 
 A Python pipeline turns the raw recordings into one JSON file per night. It uses [home-security-lab](https://github.com/AnoushahWasif/home-security-lab), my honeypot log project, to rebuild sessions and tag techniques. The explanations are written by rules, not by an AI model, and a command no rule knows says so. That's 2 of 2,276.
 
-The site is static. What the house looks like depends only on the time on the clock, so you can drag it both ways and the tests can check the house without a browser. The haveli and everything in the lane are built and painted in code: there are no 3D models or image files.
+The site is static. What the house looks like depends only on the time on the clock, so you can drag it both ways and the tests can check the house without a browser. The haveli, the lane and the road are built in code, with no 3D models. Brick, plaster, wood, stone and grass are photographs from [Poly Haven](https://polyhaven.com/), 1.8 MB in all. If one doesn't load, the painted version stays. Laptops with a graphics chip also get soft shadows in the corners and a glow round the lamps; phones skip both.
 
 **Safety.** The commands were typed by attackers, so they are treated as hostile: they only ever go on the page as text, under a strict Content-Security-Policy. Addresses, keys and the passwords attackers set are replaced with labels, a guessed password is listed only if at least 25 computers tried it, and the pipeline refuses to write a file that still has one. No malware is stored, linked or run.
 
@@ -145,7 +145,7 @@ e2e/            browser tests, laptop and phone size
 
 ## Tests
 
-81 unit tests for the site, 67 for the pipeline, and 16 browser tests run at two screen sizes. The browser tests check that each night ends on the recorded number of tries, that HTML typed by an attacker stays text, that a damaged night file gives a clear message, and that axe finds no accessibility faults. They run again on the live site after each deploy.
+82 unit tests for the site, 67 for the pipeline, and 17 browser tests run at two screen sizes. The browser tests check that each night ends on the recorded number of tries, that HTML typed by an attacker stays text, that a damaged night file gives a clear message, and that axe finds no accessibility faults. They run again on the live site after each deploy.
 
 ## Limits
 
@@ -159,6 +159,8 @@ e2e/            browser tests, laptop and phone size
 ## Data
 
 [CyberLab honeynet dataset](https://doi.org/10.5281/zenodo.3687527) by Urban Sedlar, Matej Kren, Leon Štefanič Južnič and Mojca Volk, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Sorted and shortened, with private parts removed.
+
+The photographed surfaces are [CC0](https://creativecommons.org/publicdomain/zero/1.0/) from Poly Haven: medieval_red_brick, worn_brick_floor, patterned_brick_floor_02, white_plaster_rough_01, wood_table_worn, leafy_grass, dirt, asphalt_02 and seaworn_sandstone_brick, shrunk and recoloured.
 
 ## License
 

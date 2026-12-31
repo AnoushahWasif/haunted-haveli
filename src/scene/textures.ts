@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-// Every surface is painted here with canvas, so the site ships no image files.
+// Patterns painted with canvas. Brick, plaster, wood and grass get a photograph on top: surfaces.ts.
 
 /** Small seeded generator: the haveli looks the same on every visit. */
 export function seeded(seed: number): () => number {

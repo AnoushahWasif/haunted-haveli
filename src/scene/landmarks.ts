@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { archTrim, archWall, type Kit, lathe } from "./kit.ts";
+import { wear } from "./surfaces.ts";
 import { sign } from "./textures.ts";
 
 // The places at either end of the road, small and simplified. Each stands on y = 0, facing +z.
@@ -9,20 +10,20 @@ const solid = (color: string, more: THREE.MeshStandardMaterialParameters = {}) =
 
 export function landmarkPaints() {
   return {
-    sandstone: solid("#b4543c", { emissive: "#5a1f14", emissiveIntensity: 0.35 }),
-    sandstoneDark: solid("#8f3f2f", { emissive: "#3d140d", emissiveIntensity: 0.35 }),
+    sandstone: wear(solid("#b4543c", { emissive: "#5a1f14", emissiveIntensity: 0.2 }), "sandstone", 3.4, 1, "#b85a42"),
+    sandstoneDark: wear(solid("#8f3f2f", { emissive: "#3d140d", emissiveIntensity: 0.2 }), "sandstone", 3.4, 1, "#96483a"),
     marble: solid("#f3ede0", { roughness: 0.45, emissive: "#6b5f52", emissiveIntensity: 0.3 }),
-    lit: new THREE.MeshBasicMaterial({ color: "#b8622a" }),
-    cream: solid("#dcc39a", { emissive: "#5a4424", emissiveIntensity: 0.3 }),
-    concrete: solid("#d8d4cc", { emissive: "#4a4a52", emissiveIntensity: 0.3 }),
+    lit: new THREE.MeshBasicMaterial({ color: "#a8703c" }),
+    cream: wear(solid("#dcc39a", { emissive: "#5a4424", emissiveIntensity: 0.15 }), "plaster", 4, 1, "#e6cfa6"),
+    concrete: wear(solid("#d8d4cc", { emissive: "#4a4a52", emissiveIntensity: 0.15 }), "plaster", 4, 1, "#d8d4cc"),
     white: solid("#f4f4f2", { roughness: 0.5, emissive: "#66707f", emissiveIntensity: 0.35, side: THREE.DoubleSide }),
     gold: solid("#e0aa45", { metalness: 0.6, roughness: 0.35 }),
-    court: solid("#a9563f"),
-    pool: solid("#2f9fae", { emissive: "#12606f", emissiveIntensity: 0.7, roughness: 0.1 }),
-    brick: solid("#9a4a34", { emissive: "#2c0f08", emissiveIntensity: 0.4 }),
-    lawn: solid("#3f6d42"),
+    court: wear(solid("#a9563f"), "terrace", 3, 1, "#d08a72"),
+    pool: solid("#1d6470", { emissive: "#0c3a44", emissiveIntensity: 0.5, roughness: 0.05, metalness: 0.2 }),
+    brick: wear(solid("#9a4a34", { emissive: "#2c0f08", emissiveIntensity: 0.2 }), "brick", 2.4),
+    lawn: wear(solid("#3f6d42"), "grass", 4, 1, "#c9cfae"),
     dark: solid("#241a24"),
-    roof: solid("#7d5a48"),
+    roof: wear(solid("#7d5a48"), "terrace", 2.6),
     motorway: solid("#14663f", { emissive: "#0a3a22", emissiveIntensity: 0.5 }),
   };
 }

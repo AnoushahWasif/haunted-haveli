@@ -186,9 +186,11 @@ function frame(now: number): void {
   requestAnimationFrame(frame);
   const dt = Math.min((now - before) / 1000, 0.1);
   before = now;
+  // nothing behind an open dialog needs drawing
+  if (book.open || about.open) return;
   if (night) {
     // The night waits while someone is reading.
-    if (playing && picked === null && !book.open && !about.open) {
+    if (playing && picked === null) {
       t = Math.min(t + dt * PACE * (SPEEDS[speed] ?? 1), LAST);
       if (t >= LAST) setPlaying(false);
     }

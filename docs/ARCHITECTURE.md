@@ -20,7 +20,7 @@ The point is to make attack logs understandable to anyone in ten seconds, withou
 | Privacy gate | Removes addresses, hosts, passwords and keys, then refuses to write a file that still has one | `pipeline/` |
 | Night files | One JSON file per night: the only thing the site reads | `public/nights/` |
 | House state | Works out who is in the house, and what it looks like, at any moment | `src/` |
-| Scene | Draws that state with three.js | `src/scene/` |
+| Scene | Draws that state with three.js, with the neighbourhood round it. Lowers its own sharpness when frames are slow | `src/scene/` |
 | Page | Clock, ghost card, guest book (a plain list) | `src/ui/` |
 
 ```mermaid

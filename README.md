@@ -1,12 +1,115 @@
 # Haunted Haveli
 
-Real, recorded attacks on fake servers, replayed as ghosts in a 3D haveli.
+Real hackers broke into fake servers. This replays what they did, as ghosts in a 3D Lahore haveli.
 
-Being built. The design is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+**[Open the haveli](https://anoushahwasif.github.io/haunted-haveli/)** (works on a phone, nothing to install)
+
+[![The haveli at night, with ghosts at the gate and in the courtyard](docs/haveli.jpg)](https://anoushahwasif.github.io/haunted-haveli/)
+
+Attack logs are thousands of lines that mean nothing to most people. Here, someone guessing passwords is a ghost knocking at the gate. Someone who changes the password swaps the lock. Someone who sets up a crypto miner digs up the garden. Click any ghost to read exactly what it typed, explained in plain words.
+
+Every ghost, command and number comes from a public recording. None of it is invented.
+
+## What you can do
+
+- Watch Halloween 2019, the night before or the night after. Drag the clock to any minute.
+- Click a ghost to see its commands, what each one does and the matching [MITRE ATT&CK](https://attack.mitre.org/) technique.
+- Open the guest book for everyone who came, as a plain list. It also takes over when a device can't draw 3D.
+- Spot the regulars: a ghost with a marigold garland came on an earlier night too.
+- Use it all from a keyboard.
+
+| | |
+|---|---|
+| ![A digger's card, listing the commands it typed](docs/ghost-card.jpg) | ![The same card on a phone](docs/phone.jpg) |
+
+## The three nights
+
+| | 30 October | Halloween | 1 November |
+|---|---|---|---|
+| Computers that came | 1,109 | 1,085 | 974 |
+| Password tries | 89,543 | 73,079 | 73,042 |
+| Files left behind | 1,087 | 1,313 | 928 |
+| Locks changed | 1,314 | 1,509 | 1,094 |
+| Miner set-ups | 1,079 | 1,313 | 917 |
+
+What stands out:
+
+- On Halloween, 225 of the visitors had been there the night before.
+- The biggest crew that night was 141 computers typing the same commands, 968 visits between them.
+- 180 of the 185 diggers that night carried `dota.tar.gz`, a file [Trend Micro tied to a group called Outlaw](https://www.trendmicro.com/en_us/research/19/f/outlaw-hacking-groups-botnet-observed-spreading-miner-perl-based-backdoor.html).
+
+## How it works
+
+```mermaid
+flowchart LR
+  Z[(CyberLab<br/>recordings)] -->|checksum| C[Convert]
+  C --> H[honeylab:<br/>sessions, ATT&CK tags]
+  H --> S[Sort into ghosts,<br/>explain commands]
+  S --> G{Privacy gate}
+  G -->|clean| N[/night JSON/]
+  G -->|secret left| X[Stop]
+  N --> P[House at time t]
+  P --> V[3D scene]
+  P --> L[Guest book]
+```
+
+A Python pipeline turns the raw recordings into one JSON file per night. It uses [home-security-lab](https://github.com/AnoushahWasif/home-security-lab), my honeypot log project, to rebuild sessions and tag techniques. The explanations are written by rules, not by an AI model, and a command no rule knows says so. That's 2 of 2,276.
+
+The site is static. What the house looks like depends only on the time on the clock, so you can drag it both ways and the tests can check the house without a browser. The haveli and everything in the lane are built and painted in code: there are no 3D models or image files.
+
+**Safety.** The commands were typed by attackers, so they are treated as hostile: they only ever go on the page as text, under a strict Content-Security-Policy. Addresses, keys and the passwords attackers set are replaced with labels, a guessed password is listed only if at least 25 computers tried it, and the pipeline refuses to write a file that still has one. No malware is stored, linked or run.
+
+More in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), including the threat model.
+
+## Stack
+
+TypeScript, three.js, Vite, Vitest, Playwright, axe. Python with uv, pytest and ruff for the pipeline. GitHub Actions and Pages.
+
+## Run it
+
+Needs Node 22 or newer.
+
+```sh
+npm ci
+npm run dev        # http://localhost:5173/haunted-haveli/
+npm test           # unit tests
+npm run e2e        # browser tests (npx playwright install chromium first)
+```
+
+The night files are in the repo. To rebuild them from the recordings (needs [uv](https://docs.astral.sh/uv/), takes about 3 minutes after the download):
+
+```sh
+cd pipeline
+uv run haunt build
+```
+
+## What's where
+
+```
+pipeline/       recordings in, night files out
+public/nights/  the three night files
+src/plan.ts     who is in the house at a given time
+src/path.ts     where each ghost stands and what it's doing
+src/scene/      the haveli, the mohalla, the ghosts
+src/ui/         ghost card, guest book, name tags
+e2e/            browser tests, laptop and phone size
+```
+
+## Tests
+
+62 unit tests for the site, 55 for the pipeline, and 9 browser tests run at two screen sizes. The browser tests check that each night ends on the recorded number of tries, that HTML typed by an attacker stays text, that a damaged night file gives a clear message, and that axe finds no accessibility faults. They run again on the live site after each deploy.
+
+## Limits
+
+- Three days from 2019, not live attacks.
+- The servers were fakes that pretend to run commands. A miner "set up" here never ran.
+- One ghost is one address. That's usually a hacked computer, so it says nothing about who was behind it, and the site shows no countries.
+- Most visits last seconds. Ghosts stay longer on screen than they did, and only some fit at once. The counters include everyone.
+- The house follows old Lahore havelis in general. It isn't a copy of a real building.
 
 ## Data
 
-Attack recordings: [CyberLab honeynet dataset](https://doi.org/10.5281/zenodo.3687527) by Urban Sedlar, Matej Kren, Leon Štefanič Južnič and Mojca Volk, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+[CyberLab honeynet dataset](https://doi.org/10.5281/zenodo.3687527) by Urban Sedlar, Matej Kren, Leon Štefanič Južnič and Mojca Volk, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Sorted and shortened, with private parts removed.
 
 ## License
 

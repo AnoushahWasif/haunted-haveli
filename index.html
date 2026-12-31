@@ -26,6 +26,7 @@
         <div id="extras">
           <button id="open-story" type="button">Tell me the story</button>
           <button id="open-guards" type="button" aria-expanded="false" aria-controls="guards">Guard the house</button>
+          <button id="open-road" type="button">Follow the road</button>
           <button id="sound" type="button" aria-pressed="false">Sound</button>
         </div>
       </header>
@@ -71,6 +72,28 @@
           Worked out by running each rule over the real tries, in order. These fake servers accept easy passwords on
           purpose, so more people got in than would at a careful one. It can’t know what someone would have tried
           next, so take it as this night’s answer and not a promise.
+        </p>
+      </aside>
+
+      <aside id="road" aria-labelledby="road-title" hidden>
+        <div class="top">
+          <h2 id="road-title" tabindex="-1">The road to Islamabad</h2>
+          <button id="leave-road" type="button">Back</button>
+        </div>
+        <p id="road-who"></p>
+        <div id="stops" role="group" aria-label="Look at">
+          <button type="button" data-stop="lahore">Lahore</button>
+          <button type="button" data-stop="toll">Toll plaza</button>
+          <button type="button" data-stop="islamabad">Islamabad</button>
+        </div>
+        <dl id="road-count"></dl>
+        <h3 id="toll-title">The toll plaza</h3>
+        <div id="toll" role="group" aria-labelledby="toll-title"></div>
+        <p id="road-result" role="status"></p>
+        <p class="small">
+          Closing the toll means the server passes nothing on for anyone. One vehicle stands for 50 real requests. The
+          fake server only pretended to pass them on, so none of them arrived. The towns are there to show the idea:
+          nobody knows where these were really going.
         </p>
       </aside>
 

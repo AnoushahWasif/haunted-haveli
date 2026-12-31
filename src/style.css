@@ -40,11 +40,14 @@ header h1 { font-size: 46px; text-shadow: 0 2px 18px #000a; }
 header p { margin: 6px 0 14px; font-size: 17px; color: var(--soft); }
 /* Keeps the title readable when the camera is close and there's lit brick behind it. */
 header::before { content: ""; position: fixed; inset: 0 0 auto; height: 230px; z-index: -1; background: linear-gradient(rgb(12 14 40 / 0.88), rgb(12 14 40 / 0.6) 55%, transparent); opacity: 0.7; transition: opacity 0.4s; }
-.reading header::before { opacity: 1; }
+.reading header::before, .guarding header::before { opacity: 1; }
 #nights button:not([aria-pressed="true"]) { background: rgb(38 36 70 / 0.92); }
 #nights { display: flex; gap: 8px; pointer-events: auto; }
 
-#counts, #card, #controls { position: fixed; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
+#open-guards { margin-top: 10px; pointer-events: auto; background: rgb(38 36 70 / 0.92); }
+#open-guards.on { background: var(--mint); border-color: var(--mint); color: #10302a; }
+
+#counts, #card, #guards, #controls { position: fixed; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
 #counts { left: 32px; bottom: 112px; margin: 0; padding: 14px 18px; display: grid; gap: 8px; }
 #counts div { display: flex; flex-direction: row-reverse; justify-content: flex-end; gap: 10px; align-items: baseline; }
 #counts dt { color: var(--soft); font-size: 14px; }
@@ -76,10 +79,25 @@ header::before { content: ""; position: fixed; inset: 0 0 auto; height: 230px; z
 #status { position: fixed; left: 50%; top: 45%; transform: translate(-50%, -50%); margin: 0; font-size: 18px; text-align: center; max-width: 34ch; }
 #status:empty { display: none; }
 
-#card { right: 32px; top: 28px; width: 380px; max-height: calc(100dvh - 160px); padding: 16px 18px; overflow: auto; overscroll-behavior: contain; }
-#card .top, dialog .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
-#card h2 { font-size: 26px; color: var(--gold); }
+#card, #guards { right: 32px; top: 28px; width: 380px; max-height: calc(100dvh - 160px); padding: 16px 18px; overflow: auto; overscroll-behavior: contain; }
+#card .top, #guards .top, dialog .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+#card h2, #guards h2 { font-size: 26px; color: var(--gold); }
 #card .did { margin: 6px 0 10px; }
+#card .out { margin: 0 0 10px; padding: 8px 12px; border-left: 3px solid var(--mint); background: rgb(159 240 223 / 0.1); }
+#guard-result { margin: 10px 0 8px; }
+#guard-result strong { font: 700 30px/1 var(--serif); color: var(--mint); }
+#guard-bar { --in: 1; height: 12px; border-radius: 6px; overflow: hidden; background: var(--mint); }
+#guard-bar::before { content: ""; display: block; width: 100%; height: 100%; background: #e8604c; transform-origin: left; transform: scaleX(var(--in)); transition: transform 0.6s; }
+#guard-saved { margin: 8px 0 0; font-size: 14px; color: var(--soft); }
+#guard-switches { list-style: none; margin: 10px 0 0; padding: 0; }
+#guard-switches li { border-top: 1px solid rgb(255 255 255 / 0.1); padding: 6px 0 10px; }
+#guard-switches button { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 0; border: 0; background: none; font-size: 16px; text-align: left; }
+#guard-switches p, #guards .small { margin: 0; font-size: 14px; color: var(--soft); }
+#guards .small { border-top: 1px solid rgb(255 255 255 / 0.1); padding-top: 10px; }
+.knob { flex: none; width: 46px; height: 26px; border-radius: 13px; background: rgb(255 255 255 / 0.16); border: 1px solid rgb(255 255 255 / 0.45); position: relative; }
+.knob::after { content: ""; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--ink); transition: transform 0.2s; }
+[aria-checked="true"] .knob { background: var(--mint); }
+[aria-checked="true"] .knob::after { transform: translateX(20px); background: #10302a; }
 #card .facts { margin: 0 0 12px; padding: 0; list-style: none; color: var(--soft); font-size: 14px; }
 #card .facts li { padding: 2px 0; }
 #card .facts .regular { color: #ffb347; }
@@ -114,7 +132,7 @@ dialog p, dialog li { max-width: 66ch; }
   #counts { bottom: 164px; }
   #hint { bottom: 160px; }
 }
-@media (prefers-reduced-motion: reduce) { header::before { transition: none; } }
+@media (prefers-reduced-motion: reduce) { header::before, #guard-bar::before, .knob::after { transition: none; } }
 @media (max-width: 700px) {
   header { left: 16px; right: 16px; top: 14px; }
   header h1 { font-size: 32px; }
@@ -131,9 +149,9 @@ dialog p, dialog li { max-width: 66ch; }
   #time { font-size: 18px; min-width: 50px; }
   #hint { bottom: 204px; white-space: nowrap; font-size: 13px; }
   #names button { min-height: 24px; font-size: 11px; padding: 0 8px; }
-  #card { left: 10px; right: 10px; top: auto; bottom: 10px; width: auto; max-height: 56dvh; }
+  #card, #guards { left: 10px; right: 10px; top: auto; bottom: 10px; width: auto; max-height: 56dvh; }
   /* The card takes the bottom of a phone, so the controls wait underneath. */
-  .reading #controls, .reading #counts { display: none; }
+  .reading #controls, .reading #counts, .guarding #controls, .guarding #counts, .reading #open-guards { display: none; }
   dialog { padding: 16px; }
   #book-list button { grid-template-columns: 46px 1fr; }
   #book-list button span:last-child { grid-column: 2; }

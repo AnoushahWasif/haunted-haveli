@@ -84,7 +84,7 @@ class Figure {
   private readonly arms: [THREE.Mesh, THREE.Mesh];
   private readonly tools: Record<"shovel" | "broom" | "box" | "lantern" | "lock", THREE.Group>;
 
-  private readonly placed: Placed;
+  private placed: Placed;
 
   constructor(placed: Placed, glow: THREE.Texture) {
     this.placed = placed;
@@ -174,7 +174,8 @@ class Figure {
     this.root.scale.setScalar(1.12);
   }
 
-  update(t: number, seconds: number, still: boolean, picked: boolean): void {
+  update(placed: Placed, t: number, seconds: number, still: boolean, picked: boolean): void {
+    this.placed = placed;
     const pose = poseAt(this.placed, t);
     const beat = still ? 0 : seconds + this.placed.index * 1.7;
     const { ghost } = this.placed;
@@ -251,7 +252,7 @@ export class Ghosts {
         this.figures.set(placed.index, figure);
         this.group.add(figure.root);
       }
-      figure.update(t, seconds, still, picked === placed.index);
+      figure.update(placed, t, seconds, still, picked === placed.index);
     }
   }
 

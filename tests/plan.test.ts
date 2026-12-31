@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { KINDS } from "../src/night.ts";
+import { GUARDS, KINDS } from "../src/night.ts";
 import { poseAt, route } from "../src/path.ts";
-import { countUpTo, GATE_PLACES, houseAt, PACE, planNight, YARD_PLACES } from "../src/plan.ts";
+import { countUpTo, GATE_PLACES, houseAt, PACE, planNight, withGuard, YARD_PLACES } from "../src/plan.ts";
 import { real } from "./night.test.ts";
 
 const night = real("2019-10-31");
@@ -90,5 +90,34 @@ describe("poseAt", () => {
     const digger = plan.find((p) => p.ghost.kind === "digger");
     expect(knocker && route(knocker).every((s) => s.spot[1] > 11)).toBe(true);
     expect(digger && route(digger).at(-1)?.spot[0]).toBeGreaterThan(14);
+  });
+});
+
+describe("a guard at the gate", () => {
+  it.each(GUARDS)("%s never lets more in than no guard does", (guard) => {
+    const free = houseAt(night, plan, 86400);
+    const held = houseAt(night, plan, 86400, guard);
+    for (const key of ["boxes", "locks", "holes"] as const) expect(held[key]).toBeLessThanOrEqual(free[key]);
+    expect(night.guards[guard].in).toBeLessThan(night.totals.entered);
+    // nobody stops coming because of it
+    expect([held.tries, held.visitors]).toEqual([free.tries, free.visitors]);
+  });
+  it("says the same on the ghosts as in the totals", () => {
+    for (const guard of GUARDS) {
+      const kept = night.ghosts.filter((g) => g.kept?.includes(guard)).length;
+      expect(night.totals.entered - kept).toBe(night.guards[guard].in);
+    }
+  });
+  it("two rules together stop at least as many as either alone", () => {
+    const { block, root, both } = night.guards;
+    expect(both.in).toBeLessThanOrEqual(Math.min(block.in, root.in));
+  });
+  it("keeps the ghosts it stops outside for their whole stay", () => {
+    const stopped = withGuard(plan, "both").filter((p) => p.out);
+    expect(stopped.length).toBeGreaterThan(20);
+    for (const p of stopped) for (const part of [0, 0.3, 0.6, 0.99]) expect(poseAt(p, p.from + (p.to - p.from) * part).z).toBeGreaterThan(11);
+  });
+  it("changes nothing when it's off", () => {
+    expect(withGuard(plan, null)).toEqual(plan);
   });
 });

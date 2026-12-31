@@ -20,7 +20,9 @@ export interface Pose {
 const GATE_OUT: Spot = [-3.6, 12.3];
 const GATE_IN: Spot = [-3.6, 7.2];
 
-const KNOCKING: Spot[] = [[-4.3, 11.9], [-2.9, 11.9], [-1.4, 12.8], [-5.8, 12.8]];
+const KNOCKING: Spot[] = [[-4.3, 11.9], [-2.9, 11.9], [-1.9, 13.3], [-5.8, 12.8]];
+/** Where the ghosts a guard turned away stand about, by yard place. */
+const TURNED_AWAY: Spot[] = [[-7.4, 11.9], [1.1, 12.1], [-7, 13.6], [0.1, 14], [-8.8, 12.9], [2.2, 13.4], [-3.6, 13.9]];
 const LOOKING: Spot[] = [[-5.2, -4.4], [1.6, -4.6], [5.6, -3.4], [-6.3, 0.4], [6.3, 1], [-1.8, -3.4], [4, 4.6]];
 const LOCKING: Spot[] = [[-4.9, 8], [-2.3, 8], [-4.4, 7], [-2.8, 7], [-5.6, 7.2], [-1.6, 7.2], [-3.6, 6.4]];
 const BOXES: Spot[] = [[4.6, -1.6], [5.8, 3.2], [3.2, 5.2], [-3.4, 2.6], [5.2, 6.2], [-4.2, -1.4], [2.4, -2.8]];
@@ -32,6 +34,8 @@ const pick = (spots: Spot[], place: number): Spot => spots[place % spots.length]
 /** The spots a visit goes through, and what happens at each. */
 export function route(placed: Placed): { spot: Spot; act: Act | null }[] {
   const { ghost, place } = placed;
+  const early = ghost.kind === "peeker";
+  if (placed.out) return [{ spot: pick(early ? KNOCKING : TURNED_AWAY, place), act: "knock" }];
   const stops: { spot: Spot; act: Act | null }[] = [];
   const outside = ghost.kind === "knocker" || ghost.kind === "peeker";
   for (const act of ghost.acts) {

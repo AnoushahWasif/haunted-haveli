@@ -1,4 +1,4 @@
-import type { Ghost, Kind, Night } from "./night.ts";
+import type { Ghost, Guard, Kind, Night } from "./night.ts";
 
 // Real visits mostly last seconds and hundreds overlap. To be watchable, a ghost stays longer
 // than it did, the longer the more it has to do, and only some are drawn at once. The counters
@@ -20,6 +20,8 @@ export interface Placed {
   place: number;
   from: number;
   to: number;
+  /** Kept out by a guard: it gets as far as the gate. */
+  out?: true;
 }
 
 const AT_GATE: readonly Kind[] = ["knocker", "peeker"];
@@ -54,6 +56,11 @@ export function planNight(night: Night): Placed[] {
   return [...yard, ...gate].flat().sort((a, b) => a.from - b.from || a.index - b.index);
 }
 
+/** The same plan with a guard at the gate. */
+export function withGuard(plan: readonly Placed[], guard: Guard | null): Placed[] {
+  return plan.map((p) => (guard && p.ghost.kept?.includes(guard) ? { ...p, out: true } : p));
+}
+
 /** How many of a sorted list of times are at or before `t`. */
 export function countUpTo(times: readonly number[], t: number): number {
   let low = 0;
@@ -79,8 +86,9 @@ export interface House {
 }
 
 /** Everything about the house at one moment. Depends only on the night and the time, so the
- * clock can be dragged either way. */
-export function houseAt(night: Night, plan: readonly Placed[], t: number): House {
+ * clock can be dragged either way. A guard changes who gets in, never who comes or how often. */
+export function houseAt(night: Night, plan: readonly Placed[], t: number, guard: Guard | null = null): House {
+  const left = guard ? night.guards[guard].left : night.left;
   const slot = Math.min(Math.floor(t / 300), night.knocks.length - 1);
   const now = night.knocks[slot] ?? 0;
   let tries = 0;
@@ -88,9 +96,9 @@ export function houseAt(night: Night, plan: readonly Placed[], t: number): House
   tries += Math.round(now * Math.min((t - slot * 300) / 300, 1));
   return {
     tries,
-    boxes: countUpTo(night.left.box, t),
-    locks: countUpTo(night.left.lock, t),
-    holes: countUpTo(night.left.dig, t),
+    boxes: countUpTo(left.box, t),
+    locks: countUpTo(left.lock, t),
+    holes: countUpTo(left.dig, t),
     visitors: night.ghosts.reduce((n, g) => n + (g.at <= t ? 1 : 0), 0),
     knocking: Math.round(now / 5),
     here: plan.filter((p) => p.from <= t && t < p.to),

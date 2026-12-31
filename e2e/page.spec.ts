@@ -217,6 +217,21 @@ test("a night that won't load says so, and another can be picked", async ({ page
   await expect(page.locator("#status")).toBeEmpty();
 });
 
+test("the house still opens when its photographs don't load", async ({ page }) => {
+  let asked = 0;
+  await page.route("**/surfaces/**", (route) => {
+    asked++;
+    return route.abort();
+  });
+  const crashes: string[] = [];
+  page.on("pageerror", (e) => crashes.push(e.message));
+  await open(page);
+  await page.getByRole("button", { name: "Follow the road" }).click();
+  await expect(page.locator("#road-result")).toContainText("trips so far");
+  expect(asked).toBeGreaterThan(0);
+  expect(crashes).toEqual([]);
+});
+
 test("without 3D the guest book is the page", async ({ page }) => {
   await page.addInitScript(() => {
     const real = HTMLCanvasElement.prototype.getContext;

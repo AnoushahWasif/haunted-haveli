@@ -7,12 +7,13 @@ export type Spot = readonly [x: number, z: number];
 
 export interface Pose {
   x: number;
-  y: number;
   z: number;
   /** Direction it faces, radians around y. 0 looks towards the lane. */
   turn: number;
   /** What it's doing now, or null while it drifts to the next spot. */
   act: Act | null;
+  /** Everything it has done up to now, this act included. */
+  done: Act[];
   fade: number;
 }
 
@@ -73,5 +74,6 @@ export function poseAt(placed: Placed, t: number): Pose {
   };
   const turn = moving || !to.act ? heading : facing[to.act];
   const fade = Math.min(progress / EDGE, (1 - progress) / EDGE, 1);
-  return { x, y: 0, z, turn, act: moving ? null : to.act, fade: Math.max(fade, 0) };
+  const done = stops.slice(0, moving ? i : i + 1).flatMap((s) => (s.act ? [s.act] : []));
+  return { x, z, turn, act: moving ? null : to.act, done, fade: Math.max(fade, 0) };
 }

@@ -63,7 +63,26 @@ def test_using_the_house_as_a_tunnel_is_walking_through():
     )
     ghost = only_ghost(visit() + [asked])
     assert ghost["kind"] == "through"
-    assert ghost["through"] == {"asked": 1, "port": 25}
+    assert ghost["through"] == {"asked": 1, "port": 25, "to": {"mail": 1}}
+
+
+def test_the_road_counts_every_trip_by_where_it_was_headed():
+    def ask(port, at):
+        return event(
+            "direct-tcpip.request", f"direct-tcp connection request to x:{port} from y:1", at
+        )
+
+    asks = [ask(443, "02:14:05"), ask(80, "02:14:06"), ask(587, "02:14:07"), ask(43594, "02:20:00")]
+    night = one(visit() + asks + [ask(25, "23:59:59")])
+    road = night["road"]
+    assert {to: sum(slots) for to, slots in road.items()} == {"web": 2, "mail": 2, "other": 1}
+    assert (road["web"][26], road["other"][28], road["mail"][287]) == (2, 1, 1)
+    assert night["ghosts"][0]["through"]["to"] == {"mail": 2, "other": 1, "web": 2}
+
+
+def test_a_trip_with_no_port_is_counted_as_somewhere_else():
+    night = one(visit() + [event("direct-tcpip.request", "nothing readable", "02:14:05")])
+    assert sum(night["road"]["other"]) == 1
 
 
 def test_connecting_and_leaving_is_counted_but_is_no_ghost():

@@ -43,7 +43,7 @@ export interface Ghost {
   before?: number;
   /** Guards that would have kept this visitor out. */
   kept?: Guard[];
-  through?: { asked: number; port: number };
+  through?: { asked: number; port: number; to: Partial<Record<"web" | "mail" | "other", number>> };
 }
 
 export interface Night {
@@ -52,6 +52,8 @@ export interface Night {
   totals: { visitors: number; visits: number; tries: number; opened: number; silent: number; entered: number };
   /** Password tries in each five minutes. */
   knocks: number[];
+  /** Requests to pass something on through the server, in each five minutes, by where to. */
+  road: Record<"web" | "mail" | "other", number[]>;
   /** When each thing was left behind, in seconds, sorted. */
   left: Left;
   /** Under each guard: how many visitors still get in, and what is still left behind. */
@@ -76,11 +78,14 @@ export class NightError extends Error {}
 export function parseNight(data: unknown): Night {
   const night = data as Partial<Night> | null;
   if (!night || typeof night !== "object" || night.version !== 1) throw new NightError("not a night file");
-  const { ghosts, scripts, knocks, left, totals, crews, guards } = night;
+  const { ghosts, scripts, knocks, left, totals, crews, guards, road } = night;
   if (!Array.isArray(ghosts) || !Array.isArray(scripts) || !Array.isArray(crews) || !totals) {
     throw new NightError("the night file is missing parts");
   }
   if (!Array.isArray(knocks) || knocks.length !== 288) throw new NightError("the knocks are missing");
+  if (!road || ![road.web, road.mail, road.other].every((slots) => Array.isArray(slots) && slots.length === 288)) {
+    throw new NightError("the road is missing");
+  }
   const whole = (l?: Partial<Left>) => !!l && [l.box, l.lock, l.dig].every((times) => Array.isArray(times));
   if (!whole(left)) throw new NightError("what was left behind is missing");
   if (!guards || !GUARDS.every((g) => Number.isFinite(guards[g]?.in) && whole(guards[g]?.left))) {

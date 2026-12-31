@@ -31,6 +31,7 @@ describe("parseNight", () => {
     ["an act it doesn't know", (n) => n.ghosts[0].acts.push("fly")],
     ["a time after midnight", (n) => (n.ghosts[0].at = 90000)],
     ["a script that isn't there", (n) => (n.ghosts[0].script = 9999)],
+    ["a road cut short", (n) => n.road.mail.pop()],
     ["nothing left behind", (n) => delete n.left.dig],
   ])("refuses %s", (_, damage) => {
     const night = good();

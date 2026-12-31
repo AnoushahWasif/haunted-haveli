@@ -50,7 +50,7 @@ One ghost is one visitor (one source address) on one night. What it does in the 
 | Wipes the command history | Sweeps its footprints | T1070.003 |
 | Brings in a file | Leaves a cursed box | T1105, or a script hidden in base64 |
 | Starts a crypto miner | Digs up the garden | T1496, or unpacking the `dota` miner kit |
-| Uses the server to reach somewhere else | Walks in and straight out through the back wall | a forwarding request |
+| Uses the server to reach somewhere else | Walks in and straight out through the back wall, and takes the road to Islamabad | a forwarding request |
 
 A ghost is named after the most serious thing it did: Digger, Gift Giver, Locksmith, Wanderer, Passer-through, Peeker (got in, did nothing) or Knocker.
 
@@ -66,6 +66,8 @@ The house remembers. Boxes, holes and changed locks stay until the end of the ni
 6. **A list for everyone.** The guest book shows the same ghosts as text, for screen readers, for keyboards and for devices without WebGL.
 
 7. **Defences are replayed, not simulated.** The servers let people in on purpose, so nothing was really refused. The pipeline runs each rule over the recorded tries, per server and in order, and stores who would still have got in. The site only looks the answer up. It can't say what an attacker would have done after being refused, and the page says so.
+
+8. **The road is a second scene, not a bigger one.** It has its own lights and camera limits and is built the first time someone goes there, so the haveli loads as fast as before. Its state is also a pure function of time.
 
 ## Privacy and safety
 

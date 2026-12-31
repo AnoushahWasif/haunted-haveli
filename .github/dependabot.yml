@@ -1,0 +1,33 @@
+version: 2
+
+# A release has to be a week old before it's proposed: hijacked packages are usually caught and
+# pulled within days. Security updates are separate (repo settings) and skip the wait.
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      npm:
+        update-types: [minor, patch]
+    ignore:
+      # The runtime is Node 22 (.nvmrc); types for a newer Node allow APIs that don't exist.
+      - dependency-name: "@types/node"
+        update-types: [version-update:semver-major]
+      # typescript-eslint doesn't support TypeScript 7 yet.
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+  - package-ecosystem: uv
+    directory: /pipeline
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7

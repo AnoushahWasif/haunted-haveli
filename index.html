@@ -23,7 +23,11 @@
         <h1>Haunted Haveli</h1>
         <p>Real hackers broke in. Now they haunt the place.</p>
         <div id="nights" role="group" aria-label="Which night"></div>
-        <button id="open-guards" type="button" aria-expanded="false" aria-controls="guards">Guard the house</button>
+        <div id="extras">
+          <button id="open-story" type="button">Tell me the story</button>
+          <button id="open-guards" type="button" aria-expanded="false" aria-controls="guards">Guard the house</button>
+          <button id="sound" type="button" aria-pressed="false">Sound</button>
+        </div>
       </header>
 
       <dl id="counts" aria-label="So far tonight">
@@ -34,6 +38,16 @@
       </dl>
 
       <aside id="card" aria-labelledby="card-name" hidden></aside>
+
+      <section id="story" aria-label="The story of this night" hidden>
+        <p id="story-words" aria-live="polite"></p>
+        <div class="row">
+          <button id="story-leave" type="button">Leave</button>
+          <span id="story-step"></span>
+          <button id="story-back" type="button">Back</button>
+          <button id="story-next" type="button">Next</button>
+        </div>
+      </section>
 
       <aside id="guards" aria-labelledby="guards-title" hidden>
         <div class="top">

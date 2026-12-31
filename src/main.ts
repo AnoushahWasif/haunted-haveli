@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { clockTime, NIGHT_SECONDS } from "./clock.ts";
-import { type Guard, loadNight, type Night, NightError, NIGHTS } from "./night.ts";
+import { type Act, type Guard, loadNight, type Night, NightError, NIGHTS } from "./night.ts";
 import { poseAt } from "./path.ts";
 import { houseAt, PACE, type Placed, planNight, stayOf, withGuard } from "./plan.ts";
 import { Ghosts } from "./scene/ghosts.ts";
@@ -13,6 +13,9 @@ import { GuestBook } from "./ui/book.ts";
 import { fillCard } from "./ui/card.ts";
 import { el, find } from "./ui/dom.ts";
 import { Names } from "./ui/names.ts";
+import { Sound } from "./sound.ts";
+import { storyOf, type Switches } from "./story.ts";
+import { Teller } from "./ui/teller.ts";
 import { count } from "./words.ts";
 
 const LAST = NIGHT_SECONDS;
@@ -75,6 +78,27 @@ const guestBook = new GuestBook((index) => {
   book.close();
   openGhost(index);
 });
+const sound = new Sound();
+/** What to put back when the story ends. */
+let paused: { t: number; playing: boolean; guards: Switches } | null = null;
+const teller = new Teller(
+  (scene) => {
+    guardPanel.set(scene.guards);
+    t = scene.t;
+    if (scene.look) stage?.goTo(scene.look.x, scene.look.z, window.innerWidth <= 700, still.matches);
+    else stage?.goHome(still.matches);
+  },
+  () => {
+    stage?.goHome(still.matches);
+    if (paused) {
+      t = paused.t;
+      guardPanel.set(paused.guards);
+      setPlaying(paused.playing);
+    }
+    paused = null;
+    find("#open-story", HTMLButtonElement).focus({ preventScroll: true });
+  },
+);
 const names = new Names(find("#names", HTMLElement), openGhost);
 
 function here(): Placed[] {
@@ -86,6 +110,7 @@ function openGhost(index: number): void {
   const ghost = night?.ghosts[index];
   if (!night || !ghost) return;
   if (picked === null) cameFrom = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  teller.stop();
   guardPanel.close(false);
   picked = index;
   hint.hidden = true;
@@ -142,6 +167,7 @@ function drawKnocks(data: Night): void {
 
 async function chooseNight(date: string): Promise<void> {
   closeGhost();
+  teller.stop();
   loading?.abort();
   const mine = new AbortController();
   loading = mine;
@@ -213,6 +239,10 @@ function frame(now: number): void {
     showNumbers(night);
     if (stage) {
       const present = here();
+      if (sound.on) {
+        const doing = new Set(present.map((p) => poseAt(p, t).act).filter((a): a is Act => a !== null));
+        sound.play(doing, (night.knocks[Math.floor(t / 300)] ?? 0) / Math.max(...night.knocks, 1));
+      }
       ghosts.update(present, t, now / 1000, still.matches, picked);
       stage.draw(dt);
       names.update(present, (index) => {
@@ -244,6 +274,18 @@ function closeGhostQuietly(): void {
   cameFrom = clock;
   closeGhost();
 }
+find("#open-story", HTMLButtonElement).addEventListener("click", () => {
+  if (!night) return;
+  closeGhost();
+  guardPanel.close(false);
+  hint.hidden = true;
+  paused = { t, playing, guards: guardPanel.chosen };
+  setPlaying(false);
+  teller.start(storyOf(night, open));
+});
+const soundButton = find("#sound", HTMLButtonElement);
+soundButton.addEventListener("click", () => soundButton.setAttribute("aria-pressed", String(sound.toggle())));
+document.addEventListener("visibilitychange", () => sound.rest(document.hidden));
 find("#open-guards", HTMLButtonElement).addEventListener("click", () => {
   if (guardPanel.isOpen) return guardPanel.close();
   closeGhost();
@@ -259,7 +301,8 @@ for (const button of document.querySelectorAll<HTMLButtonElement>("[data-close]"
 }
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape" || book.open || about.open) return;
-  if (guardPanel.isOpen) guardPanel.close();
+  if (teller.telling) teller.stop();
+  else if (guardPanel.isOpen) guardPanel.close();
   else closeGhost();
 });
 
@@ -278,7 +321,7 @@ canvas.addEventListener("pointermove", (e) => {
 });
 window.addEventListener("resize", () => {
   stage?.resize();
-  if (picked === null && !guardPanel.isOpen) stage?.goHome(true);
+  if (picked === null && !guardPanel.isOpen && !teller.telling) stage?.goHome(true);
 });
 
 setPlaying(playing);

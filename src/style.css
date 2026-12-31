@@ -40,12 +40,21 @@ header h1 { font-size: 46px; text-shadow: 0 2px 18px #000a; }
 header p { margin: 6px 0 14px; font-size: 17px; color: var(--soft); }
 /* Keeps the title readable when the camera is close and there's lit brick behind it. */
 header::before { content: ""; position: fixed; inset: 0 0 auto; height: 230px; z-index: -1; background: linear-gradient(rgb(12 14 40 / 0.88), rgb(12 14 40 / 0.6) 55%, transparent); opacity: 0.7; transition: opacity 0.4s; }
-.reading header::before, .guarding header::before { opacity: 1; }
+.reading header::before, .guarding header::before, .telling header::before { opacity: 1; }
 #nights button:not([aria-pressed="true"]) { background: rgb(38 36 70 / 0.92); }
 #nights { display: flex; gap: 8px; pointer-events: auto; }
 
-#open-guards { margin-top: 10px; pointer-events: auto; background: rgb(38 36 70 / 0.92); }
-#open-guards.on { background: var(--mint); border-color: var(--mint); color: #10302a; }
+#extras { display: flex; gap: 8px; margin-top: 8px; pointer-events: auto; }
+#extras button { background: rgb(38 36 70 / 0.92); }
+#extras #open-story { background: #f3e3bd; border-color: #f3e3bd; color: #2a1a10; }
+#extras #sound[aria-pressed="true"] { background: var(--gold); }
+#story { position: fixed; left: 50%; bottom: 32px; transform: translateX(-50%); width: min(680px, calc(100vw - 20px)); padding: 20px 24px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; }
+#story-words { margin: 0 0 14px; font: 400 21px/1.45 var(--serif); min-height: 3.9em; }
+#story .row { display: flex; align-items: center; gap: 10px; }
+#story-step { color: var(--soft); margin-right: auto; font-size: 14px; }
+#story-next { background: var(--gold); border-color: var(--gold); color: #2a1a10; }
+.telling #controls, .telling #counts, .telling #extras, .telling #nights { display: none; }
+#extras #open-guards.on { background: var(--mint); border-color: var(--mint); color: #10302a; }
 
 #counts, #card, #guards, #controls { position: fixed; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
 #counts { left: 32px; bottom: 112px; margin: 0; padding: 14px 18px; display: grid; gap: 8px; }
@@ -123,7 +132,7 @@ dialog p, dialog li { max-width: 66ch; }
 #book-passwords { padding-left: 24px; }
 
 /* No 3D: the guest book is the page. */
-.flat #scene, .flat #names, .flat #controls, .flat #counts, .flat #hint { display: none; }
+.flat #scene, .flat #names, .flat #extras, .flat #controls, .flat #counts, .flat #hint { display: none; }
 
 @media (max-width: 1100px) {
   #controls { flex-wrap: wrap; }
@@ -137,7 +146,10 @@ dialog p, dialog li { max-width: 66ch; }
   header { left: 16px; right: 16px; top: 14px; }
   header h1 { font-size: 32px; }
   header p { font-size: 14px; margin: 3px 0 10px; }
-  #nights { gap: 6px; }
+  #nights, #extras { gap: 6px; }
+  #extras button { flex: 1 1 auto; padding: 0 6px; font-size: 13px; white-space: nowrap; }
+  #story { bottom: 10px; padding: 16px; }
+  #story-words { font-size: 18px; min-height: 5.8em; }
   #nights button { flex: 1; padding: 0 6px; font-size: 13px; }
   #counts { left: 10px; right: 10px; bottom: 136px; padding: 9px 12px; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 6px; }
   #counts div { flex-direction: column-reverse; align-items: flex-start; gap: 2px; }
@@ -151,7 +163,7 @@ dialog p, dialog li { max-width: 66ch; }
   #names button { min-height: 24px; font-size: 11px; padding: 0 8px; }
   #card, #guards { left: 10px; right: 10px; top: auto; bottom: 10px; width: auto; max-height: 56dvh; }
   /* The card takes the bottom of a phone, so the controls wait underneath. */
-  .reading #controls, .reading #counts, .guarding #controls, .guarding #counts, .reading #open-guards { display: none; }
+  .reading #controls, .reading #counts, .guarding #controls, .guarding #counts, .reading #extras { display: none; }
   dialog { padding: 16px; }
   #book-list button { grid-template-columns: 46px 1fr; }
   #book-list button span:last-child { grid-column: 2; }

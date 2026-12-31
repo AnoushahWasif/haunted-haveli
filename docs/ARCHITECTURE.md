@@ -72,6 +72,8 @@ The house remembers. Boxes, holes and changed locks stay until the end of the ni
 9. **Decoration never looks like data.** The animals and restaurants are in their own file, carry their own sources and never appear in the haveli. A price can't be added without the date it was listed: a test fails.
 
 10. **Photographs over paint, never instead of it.** The scene starts with surfaces painted in code and swaps in photographs as they arrive. Nothing waits for them, and a missing file changes only the look. Camera effects load last, only with a graphics chip, and are the first thing dropped when frames get slow.
+11. **Models are baked ahead, not read in the browser.** Downloaded models were up to 55 MB each. `tools/models` crops, thins and repaints each one once, and saves a shape file and a picture, under 330 KB together. The site then needs no model reader, and its Content-Security-Policy stays as strict as before. Only CC0 and CC BY models are used. The ghosts carry the data, so they are always drawn, and vehicles arrive under them.
+12. **One bad pixel can't take the picture.** A point that faces nowhere draws as a broken value, and the glow would spread it over the whole screen. A test checks every point of every model, and the glow skips broken values.
 
 ## Privacy and safety
 

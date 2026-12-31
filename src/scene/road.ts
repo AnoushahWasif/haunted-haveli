@@ -2,10 +2,12 @@ import * as THREE from "three";
 import type { Notebook } from "../finds.ts";
 import { type Heading, HEADINGS, TOLL_AT, type Toll, type Vehicle } from "../road.ts";
 import { clump, leafPaints, pineTree } from "./leaves.ts";
+import { newCity, oldCity } from "./city.ts";
 import { Finds, SPOTS } from "./finds.ts";
 import { Kit, lathe } from "./kit.ts";
 import { alamgiriGate, badshahi, faisalMosque, gantry, landmarkPaints, minarEPakistan, type Paints, tollPlaza } from "./landmarks.ts";
 import { many, painted } from "./left.ts";
+import { model, type ModelName } from "./models.ts";
 import { wear } from "./surfaces.ts";
 import { seeded } from "./textures.ts";
 
@@ -101,62 +103,26 @@ function strip(a: number, b: number, y: number, colour: string, dashes = false):
   return mesh;
 }
 
+/** A bus for websites, a painted truck for email, a Qingqi for the rest, and where on the roof its ghost sits. */
+const BODIES: Record<Heading, { name: ModelName; long: number; seat: [x: number, y: number] }> = {
+  web: { name: "bus", long: 3.5, seat: [-0.3, 1.24] },
+  mail: { name: "truck", long: 2.9, seat: [-0.62, 1.98] },
+  other: { name: "qingqi", long: 2.6, seat: [-0.35, 1.7] },
+};
+
 /** The ghost who sent it, holding on to the roof. */
-function rider(x: number, y: number): THREE.BufferGeometry[] {
+function rider([x, y]: [number, number]): THREE.BufferGeometry[] {
   return [
     painted(lathe([[0.42, 0], [0.38, 0.4], [0.32, 0.8], [0.16, 1.06], [0, 1.12]], 12).translate(x, y, 0), "#d9c4ff"),
     ...[-0.13, 0.13].map((z) => painted(new THREE.SphereGeometry(0.07, 6, 5).translate(x + 0.29, y + 0.76, z), "#1c1130")),
   ];
 }
-const wheels = (xs: number[], r = 0.27): THREE.BufferGeometry[] =>
-  xs.flatMap((x) => [-0.55, 0.55].map((z) => painted(new THREE.CylinderGeometry(r, r, 0.2, 10).rotateX(Math.PI / 2).translate(x, r, z), "#17151c")));
-const block = (w: number, h: number, d: number, x: number, y: number, z: number, colour: string) =>
-  painted(new THREE.BoxGeometry(w, h, d).translate(x, y, z), colour);
-
-/** Bus for websites, painted mail truck for email, rickshaw for the rest. All drive towards +x. */
-const BODIES: Record<Heading, () => THREE.BufferGeometry[]> = {
-  web: () => [
-    ...wheels([-1, 1.05]),
-    block(3.4, 1.35, 1.25, 0, 1.05, 0, "#2d74c4"),
-    block(3.44, 0.42, 1.29, 0, 1.3, 0, "#ffe2a0"),
-    ...range(6).map((i) => block(0.1, 0.46, 1.31, -1.4 + i * 0.56, 1.3, 0, "#1f4f8a")),
-    block(3.44, 0.12, 1.29, 0, 0.72, 0, "#f2b632"),
-    block(2.6, 0.12, 1.05, -0.2, 1.8, 0, "#c9ced6"),
-    ...rider(-0.3, 1.8),
-  ],
-  mail: () => [
-    ...wheels([-1.05, -0.45, 1.05]),
-    block(3.2, 0.2, 1.1, 0, 0.6, 0, "#3a2418"),
-    // painted sides, one panel after another
-    ...range(5).map((i) => block(0.44, 1.05, 1.24, -1.38 + i * 0.45, 1.22, 0, ["#b3262b", "#f2b632", "#2f9e6b", "#d9487d", "#1f7a8a"][i] ?? "#b3262b")),
-    block(2.3, 0.14, 1.3, -0.48, 1.8, 0, "#f6efe0"),
-    block(0.95, 1.1, 1.18, 1.18, 1.1, 0, "#b3262b"),
-    block(0.05, 0.42, 1, 1.67, 1.35, 0, "#ffe2a0"),
-    // the taj: the crown over the cab
-    block(0.9, 0.3, 1.3, 1.24, 1.8, 0, "#f2b632"),
-    block(0.6, 0.3, 1, 1.36, 2.08, 0, "#d9487d"),
-    // envelopes in the back
-    ...range(3).map((i) => block(0.5, 0.32, 0.8, -1.2 + i * 0.6, 2.02, 0, "#f6efe0")),
-    ...rider(0.55, 1.86),
-  ],
-  other: () => [
-    ...wheels([-0.6], 0.22),
-    painted(new THREE.CylinderGeometry(0.22, 0.22, 0.16, 10).rotateX(Math.PI / 2).translate(0.8, 0.22, 0), "#17151c"),
-    block(1.7, 0.5, 1.1, 0, 0.6, 0, "#1f7a4d"),
-    block(0.1, 0.8, 1.1, -0.8, 1.2, 0, "#1f7a4d"),
-    block(1.5, 0.14, 1.2, -0.1, 1.6, 0, "#eab42c"),
-    block(0.5, 0.5, 0.7, 0.72, 0.85, 0, "#eab42c"),
-    ...rider(-0.2, 1.62),
-  ],
-};
-function range(n: number): number[] {
-  return Array.from({ length: n }, (_, i) => i);
-}
 
 export class Road {
   readonly scene = new THREE.Scene();
   readonly finds: Finds;
-  private readonly fleet = {} as Record<Heading, THREE.InstancedMesh>;
+  private readonly ghosts = {} as Record<Heading, THREE.InstancedMesh>;
+  private readonly fleet: Partial<Record<Heading, THREE.InstancedMesh>> = {};
   private readonly lamps: THREE.InstancedMesh;
   private readonly barriers: THREE.Mesh[] = [];
   private toll: Toll = "open";
@@ -171,14 +137,15 @@ export class Road {
       strip(-LANE - 0.04, -LANE + 0.04, 0.09, "#f4ecd8", true),
       strip(LANE - 0.04, LANE + 0.04, 0.09, "#f4ecd8", true),
     );
-    this.river = new THREE.MeshStandardMaterial({ color: "#2b5260", roughness: 0.16, metalness: 0.35 });
+    this.river = new THREE.MeshStandardMaterial({ color: "#27424a", roughness: 0.42 });
     const water = new THREE.Mesh(new THREE.PlaneGeometry(9, 132).rotateX(-Math.PI / 2), this.river);
     water.position.set(RIVER_X, -1.12, 12);
     this.scene.add(water, this.places());
 
     for (const to of HEADINGS) {
-      this.fleet[to] = many(BODIES[to](), MOST);
-      this.scene.add(this.fleet[to]);
+      this.ghosts[to] = many(rider(BODIES[to].seat), MOST);
+      this.scene.add(this.ghosts[to]);
+      void this.drive(to);
     }
     this.lamps = new THREE.InstancedMesh(
       new THREE.CircleGeometry(1.5, 20).rotateX(-Math.PI / 2),
@@ -192,6 +159,23 @@ export class Road {
     this.scene.add(this.finds.group);
   }
 
+  /** Puts the vehicle under its ghosts when it has loaded. Until then they float along by themselves. */
+  private async drive(to: Heading): Promise<void> {
+    const { name, long } = BODIES[to];
+    try {
+      const { geometry, material } = await model(name);
+      const body = new THREE.InstancedMesh(geometry.clone().translate(-0.5, 0, 0).scale(long, long, long), material, MOST);
+      body.instanceMatrix = this.ghosts[to].instanceMatrix;
+      body.count = this.ghosts[to].count;
+      body.castShadow = body.receiveShadow = true;
+      body.frustumCulled = false;
+      this.fleet[to] = body;
+      this.scene.add(body);
+    } catch {
+      // the ghosts are the count, so nothing is lost
+    }
+  }
+
   private places(): THREE.Group {
     const kit = new Kit();
     const p = landmarkPaints();
@@ -202,8 +186,8 @@ export class Road {
     });
     kit.at(-9.5, 0, -8, -0.3, () => alamgiriGate(kit, p));
     kit.at(MOSQUE.x, 0, MOSQUE.z, -0.2, () => faisalMosque(kit, p));
-    this.oldCity(kit, p);
-    this.newCity(kit, p);
+    oldCity(kit, p);
+    newCity(kit, p);
     this.trees(kit);
     this.bridge(kit, p);
     const facing = (along: number, build: () => void) => {
@@ -215,31 +199,6 @@ export class Road {
     facing(0.24, () => gantry(kit, p, "اسلام آباد"));
     facing(0.8, () => gantry(kit, p, "خوش آمدید"));
     return kit.finish();
-  }
-
-  /** Flat roofs round the haveli, where the road begins. */
-  private oldCity(kit: Kit, p: Paints): void {
-    const random = seeded(1849);
-    for (let i = 0; i < 46; i++) {
-      const x = -71 + (i % 23) * 2.9 + random();
-      const z = i < 23 ? 25.5 + random() * 2 : 30 + random() * 2;
-      const h = 1.4 + random() * 2.2;
-      kit.box(2.3, h, 2.4, random() < 0.6 ? p.brick : p.cream, x, h / 2, z, 0, random() * 0.2);
-      kit.box(2.4, 0.14, 2.5, p.roof, x, h, z);
-      for (const dx of [-0.6, 0.5]) if (random() < 0.6) kit.box(0.4, 0.6, 0.06, p.lit, x + dx, h * 0.55, z - 1.28);
-    }
-  }
-
-  /** Blocks of Blue Area behind the far end. */
-  private newCity(kit: Kit, p: Paints): void {
-    const random = seeded(1967);
-    for (let i = 0; i < 12; i++) {
-      const x = 34 + (i % 6) * 5 + random();
-      const z = i < 6 ? 22 + random() * 2 : 28 + random();
-      const h = 2.4 + random() * 3.4;
-      kit.box(3.2, h, 2.8, p.concrete, x, h / 2, z);
-      for (let y = 0.7; y < h - 0.3; y += 0.8) kit.box(2.8, 0.3, 0.06, p.lit, x, y, z - 1.44);
-    }
   }
 
   private trees(kit: Kit): void {
@@ -326,13 +285,15 @@ export class Road {
       const bounce = still ? 0 : Math.abs(Math.sin(seconds * 7 + trip)) * 0.05;
       const place = new THREE.Vector3(at.x - d.z * side, 0.08 + bounce, at.z + d.x * side);
       spin.setFromAxisAngle(up, -Math.atan2(d.z, d.x) + (back ? Math.PI : 0));
-      this.fleet[to].setMatrixAt(i, m.compose(place, spin, one));
+      this.ghosts[to].setMatrixAt(i, m.compose(place, spin, one));
       place.set(place.x - way * d.x * 2.6, 0.13, place.z - way * d.z * 2.6);
       this.lamps.setMatrixAt(lit++, m.compose(place, spin, one));
     }
     for (const to of HEADINGS) {
-      this.fleet[to].count = count[to];
-      this.fleet[to].instanceMatrix.needsUpdate = true;
+      this.ghosts[to].count = count[to];
+      this.ghosts[to].instanceMatrix.needsUpdate = true;
+      const body = this.fleet[to];
+      if (body) body.count = count[to];
     }
     this.lamps.count = lit;
     this.lamps.instanceMatrix.needsUpdate = true;

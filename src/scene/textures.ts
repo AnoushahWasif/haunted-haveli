@@ -384,3 +384,40 @@ export function truckArt(): THREE.CanvasTexture {
     }
   });
 }
+
+/** Four floors of a street front, four windows wide, some with the lights on. `night` is only the lights. */
+export function windows(wall: string, modern: boolean, seed: number, night: boolean): THREE.CanvasTexture {
+  return paint(512, 512, (g, size) => {
+    const random = seeded(seed);
+    const frame = modern ? "#3b4048" : "#4a2c1c";
+    g.fillStyle = night ? "#000" : wall;
+    g.fillRect(0, 0, size, size);
+    for (let i = 0; i < 500; i++) {
+      g.fillStyle = night ? "transparent" : `rgb(20 12 10 / ${random() * 10}%)`;
+      g.fillRect(random() * size, random() * size, 3 + random() * 14, 10 + random() * 60);
+    }
+    for (let i = 0; i < 16; i++) {
+      const x = (i % 4) * 128 + (modern ? 6 : 34);
+      const y = Math.floor(i / 4) * 128 + 28;
+      const w = modern ? 116 : 60;
+      const h = 78;
+      const [on, curtain] = [random() < 0.42, random() * 0.6];
+      if (!night) {
+        g.fillStyle = frame;
+        g.fillRect(x - 5, y - 5, w + 10, h + 10);
+        g.fillStyle = modern ? "#8b929c" : "#d9c4a0";
+        g.fillRect(x - 10, y + h + 5, w + 20, 6);
+      }
+      if (night && !on) continue;
+      g.fillStyle = on ? "#f0b468" : "#232c3a";
+      g.fillRect(x, y, w, h);
+      if (on) {
+        g.fillStyle = "rgb(80 34 14 / 65%)"; // a curtain, drawn part of the way
+        g.fillRect(x, y, w * curtain, h);
+      }
+      g.fillStyle = night ? "#000" : frame;
+      g.fillRect(x + w / 2 - 2, y, 4, h);
+      if (!modern) g.fillRect(x, y + h * 0.4, w, 4);
+    }
+  });
+}

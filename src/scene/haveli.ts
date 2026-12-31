@@ -73,10 +73,12 @@ function materials() {
 }
 
 type Materials = ReturnType<typeof materials>;
+/** Painted once, for the haveli and for the restaurants on the road. */
+let shared: Materials | undefined;
 
 export class Builder {
   readonly kit = new Kit();
-  readonly m: Materials = materials();
+  readonly m: Materials = (shared ??= materials());
   readonly random = seeded(47);
 
   /** Stepped plaster band with a row of small teeth: marks each floor on the outside. */

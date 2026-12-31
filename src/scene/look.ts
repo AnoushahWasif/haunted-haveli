@@ -5,6 +5,17 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 
+/** A glow round the lamps. The blur would spread one broken pixel over the whole picture, so
+ * those are left out of it. */
+function glow(size: THREE.Vector2): UnrealBloomPass {
+  const pass = new UnrealBloomPass(size, 0.2, 0.5, 1.1);
+  const bright = pass.materialHighPassFilter;
+  // isnan() would read better, but compilers on Windows drop it: they assume there are none
+  const read = "vec4 texel = texture2D( tDiffuse, vUv );";
+  bright.fragmentShader = bright.fragmentShader.replace(read, `${read}\nif (any(equal(floatBitsToUint(texel) & 0x7f800000u, uvec4(0x7f800000u)))) texel = vec4(0.0);`);
+  return pass;
+}
+
 /** What a camera would add: soft dark corners where things meet, and a glow round the lamps.
  * Loaded after the first picture, and only where there's a graphics chip to spare. */
 export class Look {
@@ -27,7 +38,7 @@ export class Look {
     this.corners.updatePdMaterial({ samples: 8, rings: 2, radius: 5 });
     this.composer.addPass(this.first);
     this.composer.addPass(this.corners);
-    this.composer.addPass(new UnrealBloomPass(size.clone(), 0.2, 0.5, 1.1));
+    this.composer.addPass(glow(size.clone()));
     this.composer.addPass(new OutputPass());
   }
 

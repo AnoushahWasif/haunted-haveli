@@ -2,10 +2,10 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { seeded } from "./textures.ts";
 
-type Draw = (g: CanvasRenderingContext2D, random: () => number) => void;
+export type Draw = (g: CanvasRenderingContext2D, random: () => number) => void;
 
 /** A picture with holes in it, for cards that stand in for many leaves. */
-function card(draw: Draw, seed: number): THREE.CanvasTexture {
+export function card(draw: Draw, seed: number): THREE.CanvasTexture {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 256;
   const g = canvas.getContext("2d");

@@ -39,7 +39,7 @@ export function storyOf(night: Night, plan: readonly Placed[]): Scene[] {
   const crew = [...night.crews].sort((a, b) => b.machines - a.machines)[0];
   const scenes: Scene[] = [
     {
-      words: "This house stands for a fake server. Researchers left a set of them open on the internet and recorded everyone who tried to break in.",
+      words: "Think of this house as a computer. Researchers put fake servers like it on the internet, and recorded everyone who tried to break in.",
       t: start, look: null, guards: [],
     },
     {

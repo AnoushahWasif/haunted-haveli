@@ -139,6 +139,27 @@ test("the story runs from start to end and puts everything back", async ({ page 
   await expect(page.getByRole("button", { name: "Guard the house" })).toBeVisible();
 });
 
+test("the road counts the trips, and a closed toll turns them back", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  await page.getByRole("slider", { name: "Time of night" }).focus();
+  await page.keyboard.press("End");
+  await page.getByRole("button", { name: "Follow the road" }).click();
+  const road = page.getByRole("complementary", { name: "The road to Islamabad" });
+  await expect(road).toContainText("38 hackers");
+  await expect(road.getByRole("heading", { name: "The road to Islamabad" })).toBeFocused();
+  await expect(road.locator("#road-result")).toContainText("13,383 trips");
+  await road.getByRole("button", { name: "Stop email" }).click();
+  await expect(road.locator("#road-result")).toContainText("5,363 of 13,383");
+  await road.getByRole("button", { name: "Closed" }).click();
+  await expect(road.locator("#road-result")).toContainText("13,383 of 13,383");
+  for (const stop of ["Lahore", "Toll plaza", "Islamabad"]) await road.getByRole("button", { name: stop, exact: true }).click();
+  expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id)).toEqual([]);
+  await page.keyboard.press("Escape");
+  await expect(road).toBeHidden();
+  await expect(page.getByRole("button", { name: "Follow the road" })).toBeFocused();
+});
+
 test("sound is off until asked for", async ({ page }) => {
   await open(page);
   const sound = page.getByRole("button", { name: "Sound" });

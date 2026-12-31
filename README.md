@@ -14,6 +14,7 @@ Every ghost, command and number comes from a public recording. None of it is inv
 
 - Watch Halloween 2019, the night before or the night after. Drag the clock to any minute.
 - Press "Tell me the story" for a one-minute tour of the night.
+- Follow the road from Lahore to Islamabad and see who used the house to reach other computers.
 - Turn on a defence and see which of the real break-ins it would have stopped.
 - Click a ghost to see its commands, what each one does and the matching [MITRE ATT&CK](https://attack.mitre.org/) technique.
 - Open the guest book for everyone who came, as a plain list. It also takes over when a device can't draw 3D.
@@ -44,6 +45,21 @@ On Halloween, 446 computers got in. Each rule was run over their real tries, in 
 Blocking after a few wrong tries is common advice, and on its own it stopped the fewest: most of them guessed right before the third miss. The 2 that keys didn't stop were already inside when the day began, so their login isn't in the recording.
 
 These servers accept easy passwords on purpose, so more people got in than would at a well-kept one. And nobody can know what a blocked attacker would have tried next.
+
+## The road to Islamabad
+
+![A road from the Badshahi Masjid to Faisal Mosque, with ghosts riding buses and painted trucks through a toll plaza](docs/road.jpg)
+
+Breaking in is often only the first half. Some visitors didn't want the server at all: they asked it to pass their traffic on, so that an attack on someone else would look like it came from here. They take the road out of Lahore.
+
+| Halloween | Requests |
+|---|---|
+| To websites | 6,035 |
+| To email servers | 5,363 |
+| Anywhere else | 1,985 |
+| **All, from 38 visitors** | **13,383** |
+
+The toll plaza is the defence. Stop email, or close it: a server that passes nothing on can't be used against anyone else. The recording has the port each request was for, which is how they're sorted, but not what was in it. The fake servers only pretended to pass anything on, so none of it arrived. The two cities are there for the picture, and nobody knows where these were really going.
 
 ## The three nights
 
@@ -113,14 +129,15 @@ pipeline/       recordings in, night files out
 public/nights/  the three night files
 src/plan.ts     who is in the house at a given time
 src/path.ts     where each ghost stands and what it's doing
-src/scene/      the haveli, the mohalla, the ghosts
+src/scene/      the haveli, the mohalla, the ghosts, the road
+src/road.ts     who is on the road at a given time
 src/ui/         ghost card, guest book, name tags
 e2e/            browser tests, laptop and phone size
 ```
 
 ## Tests
 
-62 unit tests for the site, 65 for the pipeline, and 14 browser tests run at two screen sizes. The browser tests check that each night ends on the recorded number of tries, that HTML typed by an attacker stays text, that a damaged night file gives a clear message, and that axe finds no accessibility faults. They run again on the live site after each deploy.
+71 unit tests for the site, 67 for the pipeline, and 15 browser tests run at two screen sizes. The browser tests check that each night ends on the recorded number of tries, that HTML typed by an attacker stays text, that a damaged night file gives a clear message, and that axe finds no accessibility faults. They run again on the live site after each deploy.
 
 ## Limits
 
@@ -128,7 +145,7 @@ e2e/            browser tests, laptop and phone size
 - The servers were fakes that pretend to run commands. A miner "set up" here never ran.
 - One ghost is one address. That's usually a hacked computer, so it says nothing about who was behind it, and the site shows no countries.
 - Most visits last seconds. Ghosts stay longer on screen than they did, and only some fit at once. The counters include everyone.
-- The house follows old Lahore havelis in general. It isn't a copy of a real building.
+- The house follows old Lahore havelis in general. It isn't a copy of a real building. The landmarks on the road are small, simplified versions, and a drive of over 300 km takes half a minute.
 
 ## Data
 

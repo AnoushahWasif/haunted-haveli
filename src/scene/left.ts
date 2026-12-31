@@ -12,7 +12,7 @@ const MOST = { box: 60, hole: 34, lock: 34 } as const;
 export const shownOf = (count: number, each: number, most: number): number =>
   Math.min(Math.ceil(count / each), most);
 
-function painted(geometry: THREE.BufferGeometry, colour: string): THREE.BufferGeometry {
+export function painted(geometry: THREE.BufferGeometry, colour: string): THREE.BufferGeometry {
   const g = geometry.index ? geometry.toNonIndexed() : geometry;
   g.deleteAttribute("uv");
   const c = new THREE.Color(colour);
@@ -23,7 +23,7 @@ function painted(geometry: THREE.BufferGeometry, colour: string): THREE.BufferGe
   return g;
 }
 
-function many(parts: THREE.BufferGeometry[], most: number, glow = 0): THREE.InstancedMesh {
+export function many(parts: THREE.BufferGeometry[], most: number, glow = 0): THREE.InstancedMesh {
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.65 });
   if (glow) {
     material.emissive.set("#7a2fb0");

@@ -1,12 +1,14 @@
 import * as THREE from "three";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { mergeGeometries, mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import { FINDS, type FindId, type Notebook } from "../finds.ts";
-import { lathe } from "./kit.ts";
-import { clump, leafPaints } from "./leaves.ts";
-import { painted } from "./left.ts";
-import { seeded, sign } from "./textures.ts";
+import { type Bloom, bloom, bloomPaint, patch, WINGS, wingSheet } from "./blooms.ts";
+import { eatery, type EateryId, isEatery } from "./eateries.ts";
+import { lathe, sizedBox } from "./kit.ts";
+import { card, clump, type Draw, leafPaints } from "./leaves.ts";
+import { model, type ModelName } from "./models.ts";
+import { wear } from "./surfaces.ts";
+import { seeded } from "./textures.ts";
 
-type Parts = THREE.BufferGeometry[];
 interface Spot {
   x: number;
   z: number;
@@ -33,244 +35,196 @@ export const SPOTS: Record<FindId, Spot> = {
   leopard: { x: 21, z: -11, size: 1.7, turn: -0.5, mid: 1.9, reach: 2.8, back: 19 },
   monkey: { x: 26.5, z: 4, size: 1.6, turn: -1.2, mid: 1.6, reach: 2.2, back: 15 },
   porcupine: { x: 20, z: 5, size: 1.7, turn: -0.4, mid: 0.9, reach: 2, back: 14 },
-  kalij: { x: 25, z: -4, size: 1.7, turn: 2.8, mid: 1.1, reach: 2, back: 15 },
+  kalij: { x: 25, z: -4, size: 1.7, turn: -0.35, mid: 0.7, reach: 2, back: 15 },
   deer: { x: 61, z: 1, size: 1.6, turn: -2.6, mid: 1.6, reach: 2.3, back: 17 },
   pansy: { x: 49, z: 6.5, size: 1.2, turn: -0.9, mid: 1.6, reach: 1.9, back: 13 },
   daudi: { x: 33, z: 7, size: 1.5, mid: 0.9, reach: 2.1, back: 14 },
   savour: { x: 56.5, z: 4.5, size: 0.9, mid: 2, reach: 2.8, back: 22 },
 };
 
-const ball = (rx: number, ry: number, rz: number, x: number, y: number, z: number, colour: string, tilt = 0) =>
-  painted(new THREE.SphereGeometry(1, 12, 8).scale(rx, ry, rz).rotateZ(tilt).translate(x, y, z), colour);
-const cone = (r: number, h: number, x: number, y: number, z: number, colour: string, tilt = 0, lean = 0) =>
-  painted(new THREE.ConeGeometry(r, h, 7).rotateZ(tilt).rotateX(lean).translate(x, y, z), colour);
-const rod = (r: number, h: number, x: number, y: number, z: number, colour: string, tilt = 0) =>
-  painted(new THREE.CylinderGeometry(r * 0.8, r, h, 7).rotateZ(tilt).translate(x, y, z), colour);
-const slab = (w: number, h: number, d: number, x: number, y: number, z: number, colour: string, tilt = 0) =>
-  painted(new THREE.BoxGeometry(w, h, d).rotateZ(tilt).translate(x, y, z), colour);
-const pair = (build: (side: 1 | -1) => THREE.BufferGeometry): Parts => [build(1), build(-1)];
-const eyes = (r: number, x: number, y: number, z: number, colour = "#120c16"): Parts => pair((s) => ball(r, r, r, x, y, s * z, colour));
-const legs = (xs: number[], h: number, wide: number, r: number, colour: string): Parts =>
-  xs.flatMap((x) => pair((s) => rod(r, h, x, h / 2, s * wide, colour)));
-
-const trunk = (h: number) => rod(0.2, h, 0, h / 2, 0, "#6b4a34");
-const crown = (at: [number, number, number, number][]): THREE.BufferGeometry =>
-  mergeGeometries(at.map(([x, y, z, r], i) => clump(r * 1.05, i + 70, 34).translate(x, y, z)));
-
-/** Two wings that open and close along the body. `sheet` is one of them, lying flat. */
+interface Placed {
+  name: ModelName;
+  long: number;
+  at?: [x: number, y: number, z: number];
+  turn?: number;
+}
+interface Painted {
+  geometry: THREE.BufferGeometry;
+  material: THREE.Material;
+}
+/** Two wings that open and close along the body. */
 interface Wings {
-  sheet: THREE.BufferGeometry;
+  picture: Draw;
+  size: number;
   at: [number, number, number];
-  beat: number;
-  lift: number;
-  swing: number;
 }
 interface Made {
-  body: Parts;
-  leaves?: THREE.BufferGeometry;
+  models?: Placed[];
+  parts?: Painted[];
   wings?: Wings;
 }
 
-function sheet(points: [number, number][], colour: string): THREE.BufferGeometry {
-  const shape = new THREE.Shape(points.map(([x, z]) => new THREE.Vector2(x, z)));
-  return painted(new THREE.ShapeGeometry(shape).rotateX(Math.PI / 2), colour);
+const bark = wear(new THREE.MeshStandardMaterial({ color: "#5a4030", roughness: 1 }), "wood", 0.6, 1.6, "#8a7060");
+const stone = wear(new THREE.MeshStandardMaterial({ color: "#77716c", roughness: 1 }), "earth", 2.2, 1.6, "#b4aca4");
+const bricks = wear(new THREE.MeshStandardMaterial({ color: "#8d4632", roughness: 1 }), "brick", 1.5);
+const clay = new THREE.MeshStandardMaterial({ color: "#a8573a", roughness: 0.9 });
+const dark = new THREE.MeshStandardMaterial({ color: "#1c1216", roughness: 0.8 });
+
+/** Spread the picture over a shape by where it is, so it isn't stretched. */
+function byPlace(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  const at = g.getAttribute("position");
+  const uv = new Float32Array(at.count * 2);
+  for (let i = 0; i < at.count; i++) uv.set([at.getX(i) + at.getY(i) * 0.6, at.getZ(i) + at.getY(i) * 0.8], i * 2);
+  g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+  return g;
 }
 
-function butterfly(main: string, edge: string, spot: string): Wings {
-  const rim: [number, number][] = [[0.1, 0], [0.75, 0.75], [0.55, 1.15], [0, 0.85], [-0.45, 0.95], [-0.6, 0.45], [-0.1, 0]];
-  const inner = rim.map(([x, z]): [number, number] => [x * 0.8, z * 0.8 + 0.02]);
-  return {
-    sheet: mergeGeometries([
-      sheet(rim, edge),
-      ...[0.012, -0.012].map((y) => sheet(inner, main).translate(0, y, 0)),
-      ...[0.024, -0.024].flatMap((y) => [[0.36, 0.62], [-0.3, 0.5]].map(([x = 0, z = 0]) =>
-        painted(new THREE.CircleGeometry(0.09, 8).rotateX(-Math.PI / 2).translate(x, y, z), spot))),
-    ]),
-    at: [0, 1.75, 0], beat: 3.2, lift: 0.75, swing: 0.6,
-  };
+function rock(wide: number, high: number, deep: number, seed: number): Painted {
+  const g = mergeVertices(new THREE.IcosahedronGeometry(1, 4).deleteAttribute("uv").deleteAttribute("normal"));
+  const at = g.getAttribute("position");
+  for (let i = 0; i < at.count; i++) {
+    const [x, y, z] = [at.getX(i), at.getY(i), at.getZ(i)];
+    const lump = 1 + Math.sin(x * 3.1 + seed) * 0.09 + Math.sin(y * 4.3 + z * 2.7 + seed * 2) * 0.08 + Math.sin(z * 7.9 + x * 6.1) * 0.035;
+    // flattened on top, to lie or sit on
+    at.setXYZ(i, x * lump * wide, Math.min(y * lump, 0.72 + Math.sin(x * 9 + z * 7) * 0.02) * high, z * lump * deep);
+  }
+  g.computeVertexNormals();
+  return { geometry: byPlace(g), material: stone };
 }
 
-function flowers(colours: string[], n: number, seed: number): Parts {
-  const random = seeded(seed);
-  return Array.from({ length: n }, (_, i) => {
-    const a = i * 2.4;
-    const r = Math.sqrt(i / n) * 1.5;
-    const h = 0.5 + random() * 0.5;
-    const [x, z] = [Math.cos(a) * r, Math.sin(a) * r];
-    return [rod(0.04, h, x, h / 2, z, "#3f7a3a"), ball(0.2, 0.15, 0.2, x, h, z, colours[i % colours.length] ?? "#f2a21e")];
-  }).flat();
+/** A branch or trunk along a bent line, thinner towards the end. */
+function limb(points: [number, number, number][], from: number, to: number): THREE.BufferGeometry {
+  const line = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)));
+  const steps = 16;
+  const sides = 9;
+  const g = new THREE.TubeGeometry(line, steps, 1, sides);
+  const at = g.getAttribute("position");
+  const middle = new THREE.Vector3();
+  for (let i = 0; i < at.count; i++) {
+    const along = Math.floor(i / (sides + 1)) / steps;
+    line.getPointAt(along, middle);
+    const r = (from + (to - from) * along) * (1 + Math.sin(i * 2.7) * 0.06);
+    at.setXYZ(i, middle.x + (at.getX(i) - middle.x) * r, middle.y + (at.getY(i) - middle.y) * r, middle.z + (at.getZ(i) - middle.z) * r);
+  }
+  return byPlace(g);
 }
+const wood = (...limbs: THREE.BufferGeometry[]): Painted => ({ geometry: mergeGeometries(limbs), material: bark });
+const crown = (at: [number, number, number, number][]): Painted => ({
+  geometry: mergeGeometries(at.map(([x, y, z, r], i) => clump(r * 1.05, i + 70, 46).translate(x, y, z))),
+  material: leafPaints().leaf,
+});
+const flowers = (kind: Bloom, geometry: THREE.BufferGeometry): Painted => ({ geometry, material: bloomPaint(kind) });
+const bush = (r: number, high: number): Painted => ({
+  geometry: mergeGeometries(Array.from({ length: 9 }, (_, i) => clump(r * 0.42, i + 20, 14).translate(Math.cos(i * 2.4) * Math.sqrt(i / 9) * r, high, Math.sin(i * 2.4) * Math.sqrt(i / 9) * r))),
+  material: leafPaints().leafDark,
+});
 
-const MAKE: Record<Exclude<FindId, "haveli" | "waris" | "savour">, () => Made> = {
-  kite: () => ({
-    body: [
-      ball(0.62, 0.17, 0.19, 0, 0, 0, "#6b4a30"), ball(0.2, 0.17, 0.16, 0.6, 0.06, 0, "#8a6a4a"),
-      cone(0.07, 0.22, 0.82, 0.03, 0, "#e2b13a", -Math.PI / 2 - 0.3), ...eyes(0.04, 0.68, 0.1, 0.13),
-      // the forked tail that tells a kite from an eagle
-      ...pair((s) => painted(new THREE.BoxGeometry(0.62, 0.03, 0.16).rotateY(s * 0.22).translate(-0.8, 0, s * 0.1), "#4d3421")),
-    ],
-    wings: { sheet: sheet([[0.3, 0], [0.42, 0.9], [0.1, 2], [-0.25, 1.9], [-0.3, 0.9], [-0.28, 0]], "#5c3f28"), at: [0, 0.06, 0], beat: 0.9, lift: 0.12, swing: 0.1 },
-  }),
+const thorax = (): Painted => ({
+  geometry: mergeGeometries([
+    lathe([[0, -0.5], [0.035, -0.42], [0.05, -0.2], [0.045, 0], [0.075, 0.08], [0.07, 0.22], [0.045, 0.27], [0.055, 0.33], [0, 0.4]], 9).rotateZ(-Math.PI / 2),
+    ...[-1, 1].map((s) => new THREE.CylinderGeometry(0.006, 0.004, 0.42, 4).translate(0, 0.21, 0).rotateZ(-1).rotateY(s * 0.4).translate(0.36, 0.02, 0)),
+  ]).translate(0, 1.75, 0),
+  material: dark,
+});
+
+const MAKE: Record<Exclude<FindId, EateryId>, () => Made> = {
+  kite: () => ({ models: [{ name: "kite", long: 3.2, at: [-1.4, -0.5, 0] }] }),
   owlet: () => ({
-    body: [
-      slab(1.1, 1.5, 2.6, 0, 0.7, 0, "#8d4632"), slab(1.2, 0.16, 2.7, 0, 1.5, 0, "#b06a4c"),
-      ball(0.36, 0.5, 0.38, 0, 2.05, 0, "#7d644a"), ball(0.22, 0.38, 0.28, 0.18, 2, 0, "#e6d9c0"),
-      ball(0.34, 0.3, 0.38, 0.05, 2.65, 0, "#7d644a"),
-      ...pair((s) => ball(0.08, 0.16, 0.16, 0.32, 2.68, s * 0.16, "#f2ead6")),
-      ...eyes(0.105, 0.36, 2.68, 0.16, "#ffc928"), ...eyes(0.055, 0.43, 2.72, 0.16),
-      cone(0.06, 0.16, 0.42, 2.56, 0, "#d9b44a", Math.PI),
-    ],
+    models: [{ name: "owlet", long: 1.15, at: [-0.5, 1.6, 0] }],
+    parts: [{ geometry: mergeGeometries([sizedBox(1.1, 1.5, 2.6).translate(0, 0.75, 0), sizedBox(1.25, 0.14, 2.75).translate(0, 1.55, 0)]), material: bricks }],
   }),
   hornbill: () => ({
-    leaves: crown([[-0.9, 3.3, -0.7, 1.05], [0.5, 3.9, -1, 1.1], [-0.2, 4.6, -0.8, 0.8]]),
-    body: [
-      trunk(2.8),
-      rod(0.09, 2.6, 0.6, 2.7, 0.35, "#5a3b26", Math.PI / 2),
-      ball(0.55, 0.36, 0.3, 0.7, 3.2, 0.35, "#98938f", 0.5), ball(0.26, 0.25, 0.22, 1.18, 3.62, 0.35, "#aaa5a0"),
-      cone(0.13, 0.85, 1.7, 3.5, 0.35, "#e8d9a4", -Math.PI / 2 - 0.35), cone(0.08, 0.32, 1.46, 3.76, 0.35, "#3a332e", -Math.PI / 2),
-      ...pair((s) => ball(0.045, 0.045, 0.045, 1.3, 3.68, 0.35 + s * 0.19, "#b3261e")),
-      slab(1.3, 0.06, 0.24, -0.35, 2.75, 0.35, "#7f7a78", 0.55),
+    models: [{ name: "hornbill", long: 1.75, at: [1.75, 2.55, 0.4], turn: Math.PI }],
+    parts: [
+      wood(limb([[-0.3, 0, -0.3], [-0.2, 1.4, -0.35], [-0.3, 3, -0.5]], 0.24, 0.13), limb([[-0.3, 2.1, -0.4], [0.2, 2.6, 0.2], [1.1, 2.75, 0.4], [2.1, 2.9, 0.35]], 0.11, 0.035), limb([[1.2, 2.77, 0.4], [1.6, 3.1, 0.7]], 0.04, 0.015)),
+      crown([[-1.1, 3.3, -0.9, 1.05], [0.2, 4.2, -1.1, 1.1], [-0.6, 4.8, -0.8, 0.8], [2.1, 3, 0.3, 0.45]]),
     ],
   }),
   bats: () => ({
-    leaves: crown([[0, 4.8, 0, 1.3], [-0.9, 4.4, 1, 0.95], [-0.9, 4.4, -1, 0.95]]),
-    body: [
-      trunk(4),
-      painted(new THREE.CylinderGeometry(0.08, 0.1, 4.2, 6).rotateX(Math.PI / 2).translate(0.6, 3.7, 0), "#5a3b26"),
-      ...[-1.5, 0, 1.4].flatMap((z) => [
-        ball(0.26, 0.6, 0.3, 0.6, 2.95, z, "#241c22"), ball(0.24, 0.22, 0.22, 0.66, 2.24, z, "#a8622c"),
-        cone(0.09, 0.2, 0.86, 2.16, z, "#7d4520", -Math.PI / 2 - 0.4),
-        ...pair((s) => cone(0.07, 0.2, 0.6, 2.02, z + s * 0.13, "#241c22", Math.PI)),
-        ...pair((s) => ball(0.04, 0.04, 0.04, 0.84, 2.27, z + s * 0.1, "#ffcf6b")),
-        ...pair((s) => ball(0.12, 0.62, 0.1, 0.72, 2.95, z + s * 0.24, "#3a2c34")),
-      ]),
+    models: [-1.5, 0, 1.4].map((z, i): Placed => ({ name: "bat", long: 4, at: [0.55 + i * 0.1, 3.72 - i * 0.05, z], turn: [2.2, 1.2, 1.9][i] ?? 0 })),
+    parts: [
+      wood(limb([[0, 0, 0], [0.1, 2, 0], [-0.1, 4.3, 0]], 0.27, 0.16), limb([[0, 3.5, 0], [0.5, 3.75, 0.7], [0.65, 3.7, 1.5], [0.8, 3.7, 2.4]], 0.11, 0.04), limb([[0, 3.5, 0], [0.5, 3.75, -0.7], [0.55, 3.72, -1.6], [0.7, 3.8, -2.3]], 0.11, 0.04)),
+      crown([[-0.3, 5, 0, 1.3], [-1, 4.5, 1.1, 1], [-1, 4.5, -1.1, 1]]),
     ],
   }),
   tiger: () => ({
-    body: [...flowers(["#f2a21e", "#e8741c", "#ffd04a"], 16, 3), ball(0.42, 0.06, 0.06, 0, 1.75, 0, "#1c1216")],
-    wings: butterfly("#ec7d1f", "#1d1216", "#fff3dc"),
+    parts: [bush(1.35, 0.35), flowers("marigold", patch(34, 1.2, 0.2, ["#f59a1c", "#e8741c", "#ffc63a"], [0.6, 0.85], 3)), thorax()],
+    wings: { picture: WINGS.tiger, size: 1.25, at: [0.1, 1.75, 0] },
   }),
-  devil: () => ({
-    leaves: crown([[0, 3, 0, 1.25], [0.6, 3.9, 0.2, 0.95], [-0.7, 3.8, -0.2, 0.9], [0, 4.7, 0, 0.75]]),
-    body: [
-      trunk(2.6),
-      ...Array.from({ length: 34 }, (_, i) => {
-        const a = i * 2.4;
-        const y = 2.3 + (i / 34) * 2.9;
-        const r = 1.45 - Math.abs(y - 3.3) * 0.34;
-        return painted(new THREE.IcosahedronGeometry(0.17, 0).translate(Math.cos(a) * r, y, Math.sin(a) * r), "#dcebb4");
-      }),
-    ],
-  }),
+  devil: () => {
+    const heads: [number, number, number, number][] = [[0, 3, 0, 1.25], [0.6, 3.9, 0.2, 0.95], [-0.7, 3.8, -0.2, 0.9], [0, 4.7, 0, 0.75]];
+    const random = seeded(12);
+    // the small greenish-white flowers sit in round bunches on the outside of the crown
+    const bunches = heads.flatMap(([x, y, z, r]) => Array.from({ length: 13 }, () => {
+      const out = new THREE.Vector3(random() * 2 - 1, random() * 1.4 - 0.4, random() * 1.6 - 0.4).normalize().multiplyScalar(r * 1.08);
+      return mergeGeometries(Array.from({ length: 7 }, (_, k) => bloom(0.075, k % 2 ? "#f6ffd0" : "#fffbe6", 1).rotateX(random() * 1.5).rotateZ(random() * 1.5 - 0.7)
+        .translate(x + out.x + (random() - 0.5) * 0.24, y + out.y + (random() - 0.5) * 0.24, z + out.z + (random() - 0.5) * 0.24)));
+    }));
+    return { parts: [wood(limb([[0, 0, 0], [0.08, 1.4, 0], [0, 3.6, 0]], 0.25, 0.12)), crown(heads), flowers("small", mergeGeometries(bunches))] };
+  },
   leopard: () => ({
-    body: [
-      painted(new THREE.DodecahedronGeometry(1.2, 0).scale(1.35, 0.5, 0.8).translate(0, 0.35, 0), "#77716c"),
-      ball(0.95, 0.34, 0.34, 0, 1.2, 0, "#d9a04a"), ball(0.33, 0.3, 0.29, 1.05, 1.52, 0, "#dfa952"),
-      ball(0.16, 0.12, 0.16, 1.33, 1.44, 0, "#f3e2bd"), ball(0.05, 0.05, 0.06, 1.48, 1.49, 0, "#2a1512"),
-      ...pair((s) => ball(0.08, 0.11, 0.08, 0.98, 1.82, s * 0.2, "#b57f35")),
-      ...eyes(0.05, 1.31, 1.6, 0.13, "#b9f06a"),
-      ...pair((s) => ball(0.42, 0.11, 0.11, 0.95, 0.98, s * 0.22, "#d9a04a")),
-      painted(new THREE.TorusGeometry(0.55, 0.08, 6, 12, Math.PI * 0.9).rotateZ(Math.PI).translate(-1.35, 1.25, 0), "#c48d3c"),
-      ...Array.from({ length: 30 }, (_, i) => {
-        const x = -0.72 + (i % 10) * 0.16;
-        const up = 0.35 + Math.floor(i / 10) * 0.42;
-        const side = i % 2 ? 1 : -1;
-        const round = Math.sqrt(Math.max(0, 1 - (x / 0.95) ** 2));
-        return ball(0.06, 0.05, 0.05, x, 1.2 + Math.sin(up) * 0.34 * round, side * Math.cos(up) * 0.34 * round, "#2c1a10");
-      }),
-    ],
+    models: [{ name: "leopard", long: 2.5, at: [-1.45, 0.6, -0.72] }],
+    parts: [rock(2.15, 1.12, 1.5, 1)],
   }),
   monkey: () => ({
-    body: [
-      painted(new THREE.DodecahedronGeometry(0.9, 0).scale(1, 0.55, 1).translate(0, 0.3, 0), "#7d7770"),
-      ball(0.4, 0.52, 0.38, 0, 1.2, 0, "#a27a50"), ball(0.24, 0.36, 0.26, 0.2, 1.15, 0, "#c9a67c"),
-      ball(0.31, 0.31, 0.31, 0.12, 1.95, 0, "#a27a50"), ball(0.17, 0.22, 0.22, 0.33, 1.92, 0, "#dc9a86"),
-      ...eyes(0.04, 0.49, 1.98, 0.09), ball(0.1, 0.08, 0.1, 0.48, 1.84, 0, "#e7ad99"),
-      ...pair((s) => ball(0.05, 0.1, 0.09, 0.08, 1.98, s * 0.31, "#dc9a86")),
-      ...pair((s) => rod(0.09, 0.8, 0.38, 1.25, s * 0.26, "#a27a50", 0.8)),
-      ...pair((s) => ball(0.34, 0.13, 0.14, 0.26, 0.78, s * 0.3, "#946d46")),
-      rod(0.06, 0.9, -0.5, 1, 0, "#946d46", 0.7),
-      // it has already found someone's samosa
-      cone(0.17, 0.26, 0.74, 1.52, 0, "#d99a3d"),
-    ],
+    models: [{ name: "monkey", long: 1.6, at: [-0.9, 0.55, 0] }],
+    parts: [rock(1.15, 0.8, 1.05, 4)],
   }),
-  porcupine: () => ({
-    body: [
-      ball(0.72, 0.45, 0.45, 0, 0.55, 0, "#3a2e2c"), ball(0.3, 0.26, 0.24, 0.75, 0.48, 0, "#4b3b37"),
-      ball(0.08, 0.08, 0.09, 1.04, 0.44, 0, "#171013"), ...eyes(0.04, 0.92, 0.58, 0.15, "#fff0c0"),
-      ...legs([-0.35, 0.35], 0.24, 0.24, 0.08, "#2b211f"),
-      ...Array.from({ length: 48 }, (_, i) => {
-        const across = ((i % 8) / 7 - 0.5) * 2.3;
-        const row = Math.floor(i / 8);
-        const x = 0.35 - row * 0.19;
-        const g = new THREE.ConeGeometry(0.035, 0.95, 4).translate(0, 0.72, 0).rotateZ(0.45 + row * 0.13).rotateX(across * 0.62).translate(x, 0.5, 0);
-        return painted(g, i % 2 ? "#f0e6d2" : "#5a4a42");
-      }),
-    ],
-  }),
-  kalij: () => ({
-    body: [
-      ball(0.58, 0.36, 0.32, 0, 0.75, 0, "#26283c", 0.15), ball(0.17, 0.32, 0.16, 0.5, 1.08, 0, "#26283c", -0.3),
-      ball(0.17, 0.16, 0.15, 0.62, 1.4, 0, "#26283c"), ...pair((s) => ball(0.11, 0.1, 0.05, 0.67, 1.4, s * 0.12, "#c8232c")),
-      cone(0.05, 0.18, 0.86, 1.38, 0, "#e9dfc2", -Math.PI / 2), cone(0.06, 0.4, 0.42, 1.6, 0, "#e5e2ee", 1.1),
-      ...[0, 1, 2].map((i) => slab(1.05, 0.05, 0.14, -0.88, 0.88 - i * 0.1, 0, i ? "#2f3350" : "#3f4568", -0.35 + i * 0.12)),
-      ...[0, 1, 2, 3].map((i) => slab(0.05, 0.1, 0.5, -0.45 + i * 0.12, 1.02, 0, "#d8d8e2")),
-      ...legs([0.05], 0.5, 0.13, 0.04, "#a39a8c"),
-    ],
-  }),
-  deer: () => ({
-    body: [
-      ball(0.78, 0.36, 0.32, 0, 1.2, 0, "#a85d30"), ball(0.5, 0.18, 0.24, 0, 0.98, 0, "#ecd9bd"),
-      ...legs([-0.5, 0.5], 0.98, 0.17, 0.07, "#7d4423"),
-      rod(0.15, 0.8, 0.78, 1.62, 0, "#a85d30", -0.5), ball(0.3, 0.19, 0.17, 1.08, 2, 0, "#a85d30", -0.25),
-      ball(0.06, 0.06, 0.07, 1.36, 1.92, 0, "#1d1214"), ...eyes(0.045, 1.14, 2.08, 0.15),
-      ...pair((s) => ball(0.07, 0.2, 0.11, 0.88, 2.22, s * 0.22, "#8c4c27")),
-      ...pair((s) => rod(0.04, 0.5, 0.9, 2.4, s * 0.1, "#e2cfa8", 0.35)),
-      ball(0.12, 0.16, 0.09, -0.8, 1.32, 0, "#f6ecd9"),
-    ],
-  }),
+  porcupine: () => ({ models: [{ name: "porcupine", long: 1.7, at: [-0.8, 0, 0] }] }),
+  kalij: () => ({ models: [{ name: "kalij", long: 2.4, at: [-1.5, -0.2, 0] }] }),
+  deer: () => ({ models: [{ name: "deer", long: 2.7, at: [-1.35, -0.1, -0.5] }] }),
   pansy: () => ({
-    body: [...flowers(["#f6f0ff", "#c99be8"], 14, 8), ball(0.42, 0.06, 0.06, 0, 1.75, 0, "#1c1216")],
-    wings: butterfly("#2f6fe0", "#241a2c", "#ff9a4a"),
+    parts: [bush(1.35, 0.35), flowers("small", patch(44, 1.2, 0.14, ["#f6f0ff", "#c99be8", "#e7d2f6"], [0.6, 0.85], 8)), thorax()],
+    wings: { picture: WINGS.pansy, size: 1.25, at: [0.1, 1.75, 0] },
   }),
-  daudi: () => ({
-    body: [-1.05, 0, 1.05].flatMap((x, i) => [
-      painted(lathe([[0, 0], [0.3, 0], [0.42, 0.55], [0.48, 0.6], [0, 0.6]], 12).translate(x, 0, 0), "#b3583a"),
-      ...Array.from({ length: 9 }, (_, k) => {
-        const a = k * 2.4;
-        const r = Math.sqrt(k / 9) * 0.5;
-        return painted(new THREE.IcosahedronGeometry(0.21, 0).translate(x + Math.cos(a) * r, 1.12 - r * 0.45, Math.sin(a) * r), ["#ffd23e", "#e65aa0", "#fbf6ea"][i] ?? "#ffd23e");
-      }),
-      ball(0.46, 0.26, 0.46, x, 0.72, 0, "#3a7040"),
-    ]),
-  }),
+  daudi: () => {
+    const pots = [[-1.05, 0, "#ffd23e", "#f5b81e"], [0, 0.35, "#e65aa0", "#c93a86"], [1.05, 0, "#fbf6ea", "#efe2c4"]] as const;
+    return {
+      parts: [
+        { geometry: mergeGeometries(pots.map(([x, z]) => lathe([[0, 0], [0.27, 0], [0.4, 0.5], [0.46, 0.5], [0.47, 0.62], [0.4, 0.62], [0.38, 0.55], [0, 0.55]], 20).translate(x, 0, z))), material: clay },
+        { geometry: mergeGeometries(pots.map(([x, z], i) => clump(0.42, i + 3, 26).translate(x, 0.8, z))), material: leafPaints().leafDark },
+        flowers("mum", mergeGeometries(pots.map(([x, z, a, b], i) => patch(17, 0.5, 0.2, [a, b], [1.12, 1.24], i + 2, 0.9).translate(x, 0, z)))),
+      ],
+    };
+  },
 };
-
-/** Narrow shopfront with an awning, a lit door and a pot on the fire outside. */
-function restaurant(floors: number, wall: string, trim: string): Parts {
-  const h = 1.7;
-  const parts: Parts = [
-    slab(5.2, 0.16, 5, 0, 0.08, 0.6, "#8f7f70"),
-    ...Array.from({ length: floors }, (_, f) => [
-      slab(4.4, h, 3, 0, 0.16 + h * (f + 0.5), -0.4, f % 2 ? "#ead2a0" : wall),
-      slab(4.7, 0.12, 3.4, 0, 0.16 + h * (f + 1), -0.3, trim),
-      ...(f === 0 ? [] : [-1.4, 0, 1.4].map((x) => slab(0.8, 0.95, 0.06, x, 0.1 + h * (f + 0.5), 1.12, "#ffd88a"))),
-    ]).flat(),
-    slab(1.3, 1.35, 0.06, -1.2, 0.84, 1.12, "#ffd88a"),
-    ...Array.from({ length: 8 }, (_, i) => painted(new THREE.BoxGeometry(0.58, 0.06, 1.2).rotateX(0.35).translate(-2.04 + i * 0.58, 1.72, 1.6), i % 2 ? "#fbf3e0" : trim)),
-    // the deg, over a fire
-    painted(lathe([[0, 0], [0.42, 0.05], [0.5, 0.35], [0.36, 0.6], [0.42, 0.66], [0, 0.66]], 14).translate(1.2, 0.42, 1.9), "#c98a4a"),
-    slab(0.8, 0.26, 0.8, 1.2, 0.29, 1.9, "#5a2a20"), slab(0.5, 0.14, 0.06, 1.2, 0.3, 2.32, "#ff8a2a"),
-  ];
-  for (const x of [-1.9, -0.6]) parts.push(rod(0.05, 0.4, x, 0.36, 2.4, "#5a3b26"), painted(new THREE.CylinderGeometry(0.4, 0.4, 0.06, 12).translate(x, 0.58, 2.4), "#d9b27a"));
-  return parts;
-}
 
 interface Shown {
   id: FindId;
   spot: Spot;
   group: THREE.Group;
-  wings: { mesh: THREE.Mesh; side: number; made: Wings }[];
+  wings: { mesh: THREE.Mesh; side: number }[];
+}
+
+function solid(geometry: THREE.BufferGeometry, material: THREE.Material): THREE.Mesh {
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.castShadow = mesh.receiveShadow = true;
+  return mesh;
+}
+
+/** If the file doesn't come, the star over the spot still does, and so does the notebook. */
+async function stand({ name, long, at = [0, 0, 0], turn = 0 }: Placed, group: THREE.Group): Promise<void> {
+  try {
+    const { geometry, material } = await model(name);
+    const mesh = solid(geometry, material);
+    mesh.scale.setScalar(long);
+    mesh.position.set(...at);
+    mesh.rotation.y = turn;
+    group.add(mesh);
+  } catch {
+    // nothing to show
+  }
+}
+
+function spread({ picture, size, at }: Wings, group: THREE.Group): Shown["wings"] {
+  const paint = new THREE.MeshStandardMaterial({ map: card(picture, 1), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.7 });
+  return [1, -1].map((side) => {
+    const mesh = solid(wingSheet(size), paint);
+    mesh.position.set(...at);
+    mesh.scale.z = side;
+    group.add(mesh);
+    return { mesh, side };
+  });
 }
 
 /** Animals, flowers and places to eat, hidden along the road. */
@@ -282,43 +236,25 @@ export class Finds {
 
   constructor(ground: (x: number, z: number) => number, notebook: Notebook) {
     this.notebook = notebook;
-    const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.65, side: THREE.DoubleSide });
-    this.all = FINDS.map(({ id, urdu }) => {
+    this.all = FINDS.map(({ id }) => {
       const spot = SPOTS[id];
       const group = new THREE.Group();
       group.position.set(spot.x, Math.max(ground(spot.x, spot.z), -0.6) + (spot.up ?? 0), spot.z);
       group.rotation.y = spot.turn ?? 0;
       group.scale.setScalar(spot.size);
-      const eats = id === "haveli" || id === "waris" || id === "savour";
-      const made: Made = !eats ? MAKE[id]() : { body: id === "haveli" ? restaurant(3, "#c2703f", "#1f7a8a") : id === "waris" ? restaurant(2, "#b4543c", "#b3262b") : restaurant(2, "#d8d4cc", "#2f8a4d") };
-      const body = new THREE.Mesh(mergeGeometries(made.body), paint);
-      body.castShadow = body.receiveShadow = true;
-      group.add(body);
-      if (made.leaves) {
-        const leaves = new THREE.Mesh(made.leaves, leafPaints().leaf);
-        leaves.castShadow = leaves.receiveShadow = true;
-        group.add(leaves);
-      }
-      if (eats) {
-        const board = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.85), new THREE.MeshBasicMaterial({ map: sign(urdu, "#5a1420", "#ffe2a0") }));
-        board.position.set(0, id === "haveli" ? 5.9 : 4.2, 1.3);
-        group.add(board);
-      }
-      const wings = made.wings ? [1, -1].map((side) => this.wing(made.wings as Wings, side, paint, group)) : [];
       this.group.add(group);
-      return { id, spot, group, wings };
+      if (isEatery(id)) {
+        group.add(eatery(id));
+        return { id, spot, group, wings: [] };
+      }
+      const made = MAKE[id]();
+      for (const { geometry, material } of made.parts ?? []) group.add(solid(geometry, material));
+      for (const placed of made.models ?? []) void stand(placed, group);
+      return { id, spot, group, wings: made.wings ? spread(made.wings, group) : [] };
     });
     this.stars = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.3).scale(0.7, 1.2, 0.7), new THREE.MeshBasicMaterial({ color: "#ffe08a", fog: false }), FINDS.length);
     this.stars.frustumCulled = false;
     this.group.add(this.stars);
-  }
-
-  private wing(made: Wings, side: number, paint: THREE.Material, group: THREE.Group): Shown["wings"][number] {
-    const mesh = new THREE.Mesh(made.sheet, paint);
-    mesh.position.set(...made.at);
-    mesh.scale.z = side;
-    group.add(mesh);
-    return { mesh, side, made };
   }
 
   update(seconds: number, still: boolean, open: FindId | null): void {
@@ -326,13 +262,13 @@ export class Finds {
     const m = new THREE.Matrix4();
     let stars = 0;
     for (const { id, spot, group, wings } of this.all) {
-      for (const { mesh, side, made } of wings) mesh.rotation.x = -side * (made.lift + Math.sin(now * made.beat) * made.swing);
+      for (const { mesh, side } of wings) mesh.rotation.x = -side * (0.7 + Math.sin(now * 3.2) * 0.55);
       // holds still while someone reads about it
       if (id === "kite" && open !== "kite") {
         const a = now * 0.35;
         group.position.x = spot.x + Math.cos(a) * 5;
         group.position.z = spot.z + Math.sin(a) * 3;
-        group.rotation.y = -a - Math.PI / 2;
+        group.rotation.set(0.28, -a - Math.PI / 2, 0, "YXZ"); // leaning into the turn
       }
       if (this.notebook.has(id)) continue;
       const over = spot.reach + spot.mid * spot.size + 0.6 + Math.sin(now * 2 + spot.x) * 0.2;

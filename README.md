@@ -13,10 +13,12 @@ Every ghost, command and number comes from a public recording. None of it is inv
 ## What you can do
 
 - Watch Halloween 2019, the night before or the night after. Drag the clock to any minute.
+- Press "Tell me the story" for a one-minute tour of the night.
 - Turn on a defence and see which of the real break-ins it would have stopped.
 - Click a ghost to see its commands, what each one does and the matching [MITRE ATT&CK](https://attack.mitre.org/) technique.
 - Open the guest book for everyone who came, as a plain list. It also takes over when a device can't draw 3D.
 - Spot the regulars: a ghost with a marigold garland came on an earlier night too.
+- Turn on the sound. The knocking gets faster when the gate really was busier.
 - Use it all from a keyboard.
 
 | | |
@@ -118,7 +120,7 @@ e2e/            browser tests, laptop and phone size
 
 ## Tests
 
-52 unit tests for the site, 65 for the pipeline, and 10 browser tests run at two screen sizes. The browser tests check that each night ends on the recorded number of tries, that HTML typed by an attacker stays text, that a damaged night file gives a clear message, and that axe finds no accessibility faults. They run again on the live site after each deploy.
+62 unit tests for the site, 65 for the pipeline, and 12 browser tests run at two screen sizes. The browser tests check that each night ends on the recorded number of tries, that HTML typed by an attacker stays text, that a damaged night file gives a clear message, and that axe finds no accessibility faults. They run again on the live site after each deploy.
 
 ## Limits
 

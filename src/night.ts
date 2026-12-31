@@ -81,6 +81,6 @@ export function parseNight(data: unknown): Night {
 
 export async function loadNight(date: string, base: string, signal?: AbortSignal): Promise<Night> {
   const response = await fetch(`${base}nights/${date}.json`, signal ? { signal } : {});
-  if (!response.ok) throw new NightError(`the night didn’t load (${response.status})`);
+  if (!response.ok) throw new NightError(`the server said ${response.status}`);
   return parseNight(await response.json());
 }

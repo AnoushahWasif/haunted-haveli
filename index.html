@@ -8,8 +8,8 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"
     />
-    <meta name="description" content="Real, recorded attacks on fake servers, replayed as ghosts in a 3D haveli." />
-    <meta name="theme-color" content="#0d1433" />
+    <meta name="description" content="Real hackers broke into fake servers. This haveli replays what they did, as ghosts." />
+    <meta name="theme-color" content="#101838" />
     <title>Haunted Haveli</title>
     <link rel="stylesheet" href="/src/style.css" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
@@ -17,8 +17,94 @@
   <body>
     <main id="app">
       <canvas id="scene" aria-hidden="true"></canvas>
-      <h1>Haunted Haveli</h1>
+      <div id="names"></div>
+
+      <header>
+        <h1>Haunted Haveli</h1>
+        <p>Real hackers broke in. Now they haunt the place.</p>
+        <div id="nights" role="group" aria-label="Which night"></div>
+      </header>
+
+      <dl id="counts" aria-label="So far tonight">
+        <div><dt>password tries</dt><dd id="tries">0</dd></div>
+        <div><dt>cursed boxes</dt><dd id="boxes">0</dd></div>
+        <div><dt>locks changed</dt><dd id="locks">0</dd></div>
+        <div><dt>holes dug</dt><dd id="holes">0</dd></div>
+      </dl>
+
+      <aside id="card" aria-labelledby="card-name" hidden></aside>
+
+      <section id="controls" aria-label="The night">
+        <button id="play" type="button">Pause</button>
+        <output id="time" for="clock">00:00</output>
+        <div id="track">
+          <svg id="knocks" viewBox="0 0 288 40" preserveAspectRatio="none" aria-hidden="true"></svg>
+          <input id="clock" type="range" min="0" max="86400" step="60" value="0" aria-label="Time of night" />
+        </div>
+        <button id="speed" type="button" aria-label="1× speed">1×</button>
+        <button id="open-book" type="button">Guest book</button>
+        <button id="open-about" type="button">About</button>
+      </section>
+
+      <p id="hint">Tap a ghost to see what it typed</p>
+      <p id="status" role="status"></p>
     </main>
+
+    <dialog id="book" aria-labelledby="book-title">
+      <div class="top">
+        <h2 id="book-title">Guest book</h2>
+        <button type="button" data-close>Close</button>
+      </div>
+      <p id="book-sum"></p>
+      <div id="book-kinds" role="group" aria-label="Show only"></div>
+      <ol id="book-list"></ol>
+      <button id="book-more" type="button">Show more</button>
+      <h3>Passwords they tried most</h3>
+      <ol id="book-passwords"></ol>
+    </dialog>
+
+    <dialog id="about" aria-labelledby="about-title">
+      <div class="top">
+        <h2 id="about-title">What is this?</h2>
+        <button type="button" data-close>Close</button>
+      </div>
+      <p>
+        Researchers put about 50 fake servers on the internet and recorded everyone who broke in. This haveli replays
+        three of those days. Each ghost is one real visitor, and it does in the house what that visitor did on the
+        server, in the same order.
+      </p>
+      <ul>
+        <li><b>Knocking</b> at the gate is guessing a password.</li>
+        <li><b>Looking around</b> is asking what kind of computer this is.</li>
+        <li><b>Changing the lock</b> is changing the password, or adding a key to get back in.</li>
+        <li><b>A cursed box</b> is a file they brought in.</li>
+        <li><b>Digging</b> is setting up a crypto miner.</li>
+        <li><b>Sweeping</b> is wiping the record of what they did.</li>
+        <li><b>Walking straight through</b> is using the server to reach somewhere else.</li>
+        <li><b>A marigold garland</b> means the same visitor came on an earlier night too.</li>
+      </ul>
+      <h3>What is real, and what isn’t</h3>
+      <p>
+        The visitors, times, commands and counts are all from the recording. Addresses, passwords and keys are hidden.
+        Most visits last a few seconds, so ghosts stay longer here than they did, and only some fit on screen at once.
+        One box in the yard stands for 25, one hole for 40 and one lock for 50. The numbers count everyone. A “night” is
+        a whole day in UTC. The servers were fake, so nothing these visitors started really ran.
+      </p>
+      <p>
+        Most diggers carry a file called <code>dota.tar.gz</code>.
+        <a href="https://www.trendmicro.com/en_us/research/19/f/outlaw-hacking-groups-botnet-observed-spreading-miner-perl-based-backdoor.html" rel="noopener noreferrer" target="_blank">Trend Micro’s 2019 report</a>
+        ties that file to a group called Outlaw, and found a crypto miner inside.
+      </p>
+      <h3>Credits</h3>
+      <p>
+        Recordings:
+        <a href="https://doi.org/10.5281/zenodo.3687527" rel="noopener noreferrer" target="_blank">CyberLab honeynet dataset</a>
+        by Urban Sedlar, Matej Kren, Leon Štefanič Južnič and Mojca Volk,
+        <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener noreferrer" target="_blank">CC BY 4.0</a>,
+        sorted and shortened. Made by Anoushah Wasif.
+        <a href="https://github.com/AnoushahWasif/haunted-haveli" rel="noopener noreferrer" target="_blank">See the code</a>.
+      </p>
+    </dialog>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

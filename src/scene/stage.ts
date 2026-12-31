@@ -2,12 +2,24 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { buildHaveli } from "./haveli.ts";
 import { Quality } from "./quality.ts";
+import { Road } from "./road.ts";
 import { seeded } from "./textures.ts";
 
 const SKY = "#101838";
 const HOME = { eye: new THREE.Vector3(33, 31, 50.5), look: new THREE.Vector3(3.6, 4.6, 1) };
 /** A tall phone looks at the house and leaves the garden for a drag or a tap. */
 const HOME_TALL = { eye: new THREE.Vector3(30, 40, 54), look: new THREE.Vector3(1.5, 1, 1.5) };
+
+/** Places on the road, and how far back to stand for each. */
+const STOPS = {
+  all: { at: new THREE.Vector3(3, 0, 0), back: 138 },
+  lahore: { at: new THREE.Vector3(-34, 4, -4), back: 58 },
+  toll: { at: new THREE.Vector3(-10, 2, 12), back: 34 },
+  islamabad: { at: new THREE.Vector3(42, 5, -6), back: 54 },
+} as const;
+export type Stop = keyof typeof STOPS;
+
+export type View = "house" | "road";
 
 export class Stage {
   readonly scene = new THREE.Scene();
@@ -20,6 +32,11 @@ export class Stage {
   private readonly canvas: HTMLCanvasElement;
   /** Hides where the neighbourhood stops. */
   private readonly haze = new THREE.Fog(SKY, 80, 140);
+  private readonly roadHaze = new THREE.Fog(SKY, 120, 230);
+  private view: View = "house";
+  private stop: Stop = "all";
+  /** Built the first time someone goes there. */
+  road: Road | null = null;
   private flight: { eye: THREE.Vector3; look: THREE.Vector3 } | null = null;
 
   constructor(canvas: HTMLCanvasElement) {
@@ -37,19 +54,53 @@ export class Stage {
     this.scene.add(buildHaveli(), sky(), ...lighting());
 
     this.controls = new OrbitControls(this.camera, canvas);
-    Object.assign(this.controls, {
-      enableDamping: true, dampingFactor: 0.08,
-      minPolarAngle: 0.5, maxPolarAngle: 1.22,
-      minAzimuthAngle: -0.6, maxAzimuthAngle: 1.05,
-      minDistance: 16, screenSpacePanning: false,
-    });
+    Object.assign(this.controls, { enableDamping: true, dampingFactor: 0.08, screenSpacePanning: false });
+    this.limit();
     this.controls.addEventListener("start", () => (this.flight = null));
     this.resize();
     this.goHome(true);
   }
 
+  private limit(): void {
+    const house = this.view === "house";
+    Object.assign(this.controls, {
+      minPolarAngle: 0.5, maxPolarAngle: house ? 1.22 : 1.32,
+      minAzimuthAngle: house ? -0.6 : -0.7, maxAzimuthAngle: house ? 1.05 : 0.7,
+      minDistance: house ? 16 : 24,
+    });
+  }
+
+  visit(stop: Stop, now = false): void {
+    this.stop = stop;
+    this.goHome(now);
+  }
+
+  /** Go to the road, or back to the house. */
+  show(view: View): void {
+    if (view === "road" && !this.road) {
+      this.road = new Road(sky());
+      this.road.scene.background = this.scene.background;
+      this.road.scene.fog = this.roadHaze;
+    }
+    this.view = view;
+    this.stop = "all";
+    this.limit();
+    this.resize();
+    this.goHome(true);
+    this.renderer.shadowMap.needsUpdate = true;
+    this.rested = 1;
+  }
+
   private home(): { eye: THREE.Vector3; look: THREE.Vector3 } {
     const { aspect } = this.camera;
+    if (this.view === "road") {
+      const tall = aspect < 0.8;
+      const { at, back } = STOPS[tall && this.stop === "all" ? "toll" : this.stop];
+      const far = tall ? back * 1.7 : back * Math.max(1, 1.6 / aspect);
+      // The panel covers the right of a wide screen and the bottom of a phone.
+      const look = at.clone().add(tall ? new THREE.Vector3(0, -far * 0.13, far * 0.1) : new THREE.Vector3(far * 0.13, 0, 0));
+      return { eye: look.clone().add(new THREE.Vector3(0.05, 0.46, 0.89).multiplyScalar(far)), look };
+    }
     const { eye, look } = aspect < 0.8 ? HOME_TALL : HOME;
     const back = aspect < 0.8 ? 0.98 * Math.max(1, 0.62 / aspect) : 1.02 * Math.max(1, 1.45 / aspect);
     return { eye: eye.clone().sub(look).multiplyScalar(back).add(look), look: look.clone() };
@@ -62,7 +113,7 @@ export class Stage {
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
-    this.controls.maxDistance = this.home().eye.distanceTo(this.home().look) * 1.25;
+    this.controls.maxDistance = this.view === "road" ? 190 : this.home().eye.distanceTo(this.home().look) * 1.25;
   }
 
   goHome(now = false): void {
@@ -104,11 +155,13 @@ export class Stage {
     const away = this.camera.position.length();
     this.haze.near = away + 14;
     this.haze.far = away + 62;
+    this.roadHaze.near = away + 30;
+    this.roadHaze.far = away + 110;
     // Without a chip the picture changes twice a second, so buttons still answer at once.
     this.rested += dt;
     if (this.chipless && this.rested < 0.5) return;
     this.rested = 0;
-    this.renderer.render(this.scene, this.camera);
+    this.renderer.render(this.view === "road" && this.road ? this.road.scene : this.scene, this.camera);
   }
 
   /** Where a point in the scene is on the page, or null if it's behind the camera. */

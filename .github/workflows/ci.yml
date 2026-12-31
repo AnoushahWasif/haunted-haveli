@@ -52,6 +52,23 @@ jobs:
             test-results
           retention-days: 7
 
+  # The data side: turns raw recordings into the night files the site reads.
+  pipeline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: pipeline
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@94527f2e458b27549849d47d273a16bec83a01e9 # v7
+      - run: uv sync --frozen
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run pytest
+
   # Code patterns: XSS sinks, injection, shell injection in workflows. Rule packs come from the
   # Semgrep registry; no account, and the code isn't uploaded.
   semgrep:

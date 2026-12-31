@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import type { FindId, Notebook } from "../finds.ts";
 import { buildHaveli } from "./haveli.ts";
 import { Quality } from "./quality.ts";
 import { Road } from "./road.ts";
@@ -39,7 +40,10 @@ export class Stage {
   road: Road | null = null;
   private flight: { eye: THREE.Vector3; look: THREE.Vector3 } | null = null;
 
-  constructor(canvas: HTMLCanvasElement) {
+  private readonly notebook: Notebook;
+
+  constructor(canvas: HTMLCanvasElement, notebook: Notebook) {
+    this.notebook = notebook;
     this.canvas = canvas;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !this.chipless });
     if (this.chipless) this.quality.startLow();
@@ -66,7 +70,7 @@ export class Stage {
     Object.assign(this.controls, {
       minPolarAngle: 0.5, maxPolarAngle: house ? 1.22 : 1.32,
       minAzimuthAngle: house ? -0.6 : -0.7, maxAzimuthAngle: house ? 1.05 : 0.7,
-      minDistance: house ? 16 : 24,
+      minDistance: house ? 16 : 10,
     });
   }
 
@@ -78,7 +82,7 @@ export class Stage {
   /** Go to the road, or back to the house. */
   show(view: View): void {
     if (view === "road" && !this.road) {
-      this.road = new Road(sky());
+      this.road = new Road(sky(), this.notebook);
       this.road.scene.background = this.scene.background;
       this.road.scene.fog = this.roadHaze;
     }
@@ -91,15 +95,28 @@ export class Stage {
     this.rested = 1;
   }
 
+  /** Go up close to something on the road. */
+  peek(id: FindId, now = false): void {
+    if (!this.road) return;
+    const { at, back } = this.road.finds.whereIs(id);
+    this.fly(this.beside(at, back), now);
+  }
+
+  /** Stand back from a spot, leaving room for the panel. */
+  private beside(at: THREE.Vector3, back: number): { eye: THREE.Vector3; look: THREE.Vector3 } {
+    const { aspect } = this.camera;
+    const tall = aspect < 0.8;
+    const far = tall ? back * 1.7 : back * Math.max(1, 1.6 / aspect);
+    // The panel covers the right of a wide screen and the bottom of a phone.
+    const look = at.clone().add(tall ? new THREE.Vector3(0, -far * 0.13, far * 0.1) : new THREE.Vector3(far * 0.13, 0, 0));
+    return { eye: look.clone().add(new THREE.Vector3(0.05, 0.46, 0.89).multiplyScalar(far)), look };
+  }
+
   private home(): { eye: THREE.Vector3; look: THREE.Vector3 } {
     const { aspect } = this.camera;
     if (this.view === "road") {
-      const tall = aspect < 0.8;
-      const { at, back } = STOPS[tall && this.stop === "all" ? "toll" : this.stop];
-      const far = tall ? back * 1.7 : back * Math.max(1, 1.6 / aspect);
-      // The panel covers the right of a wide screen and the bottom of a phone.
-      const look = at.clone().add(tall ? new THREE.Vector3(0, -far * 0.13, far * 0.1) : new THREE.Vector3(far * 0.13, 0, 0));
-      return { eye: look.clone().add(new THREE.Vector3(0.05, 0.46, 0.89).multiplyScalar(far)), look };
+      const { at, back } = STOPS[aspect < 0.8 && this.stop === "all" ? "toll" : this.stop];
+      return this.beside(at, back);
     }
     const { eye, look } = aspect < 0.8 ? HOME_TALL : HOME;
     const back = aspect < 0.8 ? 0.98 * Math.max(1, 0.62 / aspect) : 1.02 * Math.max(1, 1.45 / aspect);

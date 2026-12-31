@@ -15,6 +15,8 @@ export class Stage {
   readonly renderer: THREE.WebGLRenderer;
   private readonly controls: OrbitControls;
   private readonly quality = new Quality();
+  private readonly chipless = withoutChip();
+  private rested = 0;
   private readonly canvas: HTMLCanvasElement;
   /** Hides where the neighbourhood stops. */
   private readonly haze = new THREE.Fog(SKY, 80, 140);
@@ -22,8 +24,8 @@ export class Stage {
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-    if (withoutChip(this.renderer.getContext())) this.quality.startLow();
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !this.chipless });
+    if (this.chipless) this.quality.startLow();
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.autoUpdate = this.quality.shadowsMove;
     this.renderer.shadowMap.needsUpdate = true;
@@ -102,6 +104,10 @@ export class Stage {
     const away = this.camera.position.length();
     this.haze.near = away + 14;
     this.haze.far = away + 62;
+    // Without a chip the picture changes twice a second, so buttons still answer at once.
+    this.rested += dt;
+    if (this.chipless && this.rested < 0.5) return;
+    this.rested = 0;
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -120,9 +126,13 @@ export class Stage {
   }
 }
 
-function withoutChip(gl: WebGLRenderingContext | WebGL2RenderingContext): boolean {
-  const info = gl.getExtension("WEBGL_debug_renderer_info");
-  return !!info && /swiftshader|llvmpipe|software|basic render/i.test(String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)));
+/** Some machines draw 3D on the processor. It works, at a second or two a frame. */
+function withoutChip(): boolean {
+  const gl = document.createElement("canvas").getContext("webgl2");
+  const info = gl?.getExtension("WEBGL_debug_renderer_info");
+  const name = gl && info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : "";
+  gl?.getExtension("WEBGL_lose_context")?.loseContext();
+  return /swiftshader|llvmpipe|software|basic render/i.test(name);
 }
 
 function lighting(): THREE.Light[] {

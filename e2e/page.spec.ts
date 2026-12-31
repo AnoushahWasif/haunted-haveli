@@ -161,6 +161,7 @@ test("the road counts the trips, and a closed toll turns them back", async ({ pa
 });
 
 test("something on the road can be found from the notebook, and stays found", async ({ page }) => {
+  const errors = complaints(page);
   await open(page);
   const road = page.getByRole("complementary", { name: "The road to Islamabad" });
   const book = page.getByRole("dialog", { name: "Field notebook" });
@@ -178,6 +179,7 @@ test("something on the road can be found from the notebook, and stays found", as
   await page.keyboard.press("Escape");
   await expect(note).toBeHidden();
   await expect(road.getByRole("button", { name: "Field notebook: 1 of 16 found" })).toBeFocused();
+  expect(errors).toEqual([]);
   await page.reload();
   await expect(page.locator("#open-notebook")).toHaveText("Field notebook: 1 of 16 found");
 });
@@ -229,6 +231,23 @@ test("the house still opens when its photographs don't load", async ({ page }) =
   await page.getByRole("button", { name: "Follow the road" }).click();
   await expect(page.locator("#road-result")).toContainText("trips so far");
   expect(asked).toBeGreaterThan(0);
+  expect(crashes).toEqual([]);
+});
+
+test("the road still works when the animals and buses don't load", async ({ page }) => {
+  const asked = new Set<string>();
+  await page.route("**/models/**", (route) => {
+    asked.add(new URL(route.request().url()).pathname.split("/").pop() ?? "");
+    return route.abort();
+  });
+  const crashes: string[] = [];
+  page.on("pageerror", (e) => crashes.push(e.message));
+  await open(page);
+  await page.getByRole("button", { name: "Follow the road" }).click();
+  await expect.poll(() => [...asked].filter((f) => f.endsWith(".bin")).length).toBe(12);
+  await page.getByRole("button", { name: "Field notebook: 0 of 16 found" }).click();
+  await page.getByRole("dialog", { name: "Field notebook" }).getByRole("button", { name: /Two big eyes on an old wall/ }).click();
+  await expect(page.getByRole("complementary", { name: "Spotted owlet" })).toContainText("1 of 16 found");
   expect(crashes).toEqual([]);
 });
 

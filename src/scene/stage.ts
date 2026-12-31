@@ -154,6 +154,7 @@ export class Stage {
     this.look?.setSize(Math.round(w * ratio), Math.round(h * ratio));
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+    this.rested = 1; // a new size wipes the picture, so the next frame has to draw
     this.controls.maxDistance = this.view === "road" ? 190 : this.home().eye.distanceTo(this.home().look) * 1.25;
   }
 

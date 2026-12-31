@@ -69,6 +69,8 @@ The house remembers. Boxes, holes and changed locks stay until the end of the ni
 
 8. **The road is a second scene, not a bigger one.** It has its own lights and camera limits and is built the first time someone goes there, so the haveli loads as fast as before. Its state is also a pure function of time.
 
+9. **Decoration never looks like data.** The animals and restaurants are in their own file, carry their own sources and never appear in the haveli. A price can't be added without the date it was listed: a test fails.
+
 ## Privacy and safety
 
 | Threat | Example | What stops it |

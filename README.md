@@ -15,6 +15,7 @@ Every ghost, command and number comes from a public recording. None of it is inv
 - Watch Halloween 2019, the night before or the night after. Drag the clock to any minute.
 - Press "Tell me the story" for a one-minute tour of the night.
 - Follow the road from Lahore to Islamabad and see who used the house to reach other computers.
+- Look for what’s hidden along the road: owls, a leopard, October flowers and three real restaurants with their prices.
 - Turn on a defence and see which of the real break-ins it would have stopped.
 - Click a ghost to see its commands, what each one does and the matching [MITRE ATT&CK](https://attack.mitre.org/) technique.
 - Open the guest book for everyone who came, as a plain list. It also takes over when a device can't draw 3D.
@@ -60,6 +61,12 @@ Breaking in is often only the first half. Some visitors didn't want the server a
 | **All, from 38 visitors** | **13,383** |
 
 The toll plaza is the defence. Stop email, or close it: a server that passes nothing on can't be used against anyone else. The recording has the port each request was for, which is how they're sorted, but not what was in it. The fake servers only pretended to pass anything on, so none of it arrived. The two cities are there for the picture, and nobody knows where these were really going.
+
+### Things to find
+
+![A spotted owlet on an old wall by the Badshahi Masjid, with its name in Urdu](docs/finds.jpg)
+
+Sixteen animals, flowers, insects and places to eat are hidden at the two ends of the road. Tap one and it goes in your field notebook, with its name in English and Urdu, one fact and the source. The species were each recorded in or near that city, or grow there. The restaurants are real, with a few dishes and the price as it was listed on the date shown. They have nothing to do with the attacks, and the notebook says so. What you've found is kept in your own browser and sent nowhere.
 
 ## The three nights
 
@@ -131,13 +138,14 @@ src/plan.ts     who is in the house at a given time
 src/path.ts     where each ghost stands and what it's doing
 src/scene/      the haveli, the mohalla, the ghosts, the road
 src/road.ts     who is on the road at a given time
+src/finds.ts    what is hidden along the road, with sources
 src/ui/         ghost card, guest book, name tags
 e2e/            browser tests, laptop and phone size
 ```
 
 ## Tests
 
-71 unit tests for the site, 67 for the pipeline, and 15 browser tests run at two screen sizes. The browser tests check that each night ends on the recorded number of tries, that HTML typed by an attacker stays text, that a damaged night file gives a clear message, and that axe finds no accessibility faults. They run again on the live site after each deploy.
+81 unit tests for the site, 67 for the pipeline, and 16 browser tests run at two screen sizes. The browser tests check that each night ends on the recorded number of tries, that HTML typed by an attacker stays text, that a damaged night file gives a clear message, and that axe finds no accessibility faults. They run again on the live site after each deploy.
 
 ## Limits
 
@@ -145,6 +153,7 @@ e2e/            browser tests, laptop and phone size
 - The servers were fakes that pretend to run commands. A miner "set up" here never ran.
 - One ghost is one address. That's usually a hacked computer, so it says nothing about who was behind it, and the site shows no countries.
 - Most visits last seconds. Ghosts stay longer on screen than they did, and only some fit at once. The counters include everyone.
+- Restaurant prices come from menu sites, not from the restaurants, and go out of date.
 - The house follows old Lahore havelis in general. It isn't a copy of a real building. The landmarks on the road are small, simplified versions, and a drive of over 300 km takes half a minute.
 
 ## Data

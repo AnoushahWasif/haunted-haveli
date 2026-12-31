@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { archTrim, archWall, Kit, lathe, scaleUv } from "./kit.ts";
+import { buildMohalla } from "./mohalla.ts";
 import * as paint from "./textures.ts";
 import { seeded } from "./textures.ts";
 
@@ -70,7 +71,7 @@ function materials() {
 
 type Materials = ReturnType<typeof materials>;
 
-class Builder {
+export class Builder {
   readonly kit = new Kit();
   readonly m: Materials = materials();
   readonly random = seeded(47);
@@ -295,7 +296,7 @@ class Builder {
   }
 
   /** The small stair room every flat roof has. */
-  private mumti(x: number, z: number): void {
+  mumti(x: number, z: number): void {
     const { kit, m } = this;
     kit.at(x, 0, z, 0, () => {
       kit.box(3, 2.7, 2.4, m.brick, 0, 1.35, 0);
@@ -308,7 +309,7 @@ class Builder {
   }
 
   /** Bamboo perch and boxes for the roof's pigeons. */
-  private pigeonLoft(x: number, z: number): void {
+  pigeonLoft(x: number, z: number): void {
     const { kit, m } = this;
     kit.at(x, 0, z, 0, () => {
       kit.box(2.4, 1.3, 1, m.beam, 0, 0.95, 0);
@@ -361,7 +362,7 @@ class Builder {
     });
   }
 
-  private washing(x: number, z: number): void {
+  washing(x: number, z: number): void {
     const { kit, m } = this;
     for (const side of [-1, 1]) kit.add(new THREE.CylinderGeometry(0.04, 0.05, 2.2, 6), m.rope, x + side * 2.4, 1.1, z);
     kit.box(4.8, 0.02, 0.02, m.rope, x, 2.1, z);
@@ -505,14 +506,14 @@ class Builder {
     kit.add(lathe([[0.17, 0], [0.25, 0.34], [0.27, 0.34]], 12), m.chrome, 0, 0.17, 0.55);
   }
 
-  private hookah(): void {
+  hookah(): void {
     const { kit, m } = this;
     kit.add(lathe([[0, 0], [0.24, 0.02], [0.27, 0.2], [0.1, 0.36], [0.05, 0.42], [0.05, 0.95], [0.03, 0.97], [0.12, 1.08], [0.14, 1.18]], 12), m.brass);
     kit.add(new THREE.SphereGeometry(0.07, 7, 6), m.marigold, 0, 1.2, 0);
     kit.add(new THREE.CylinderGeometry(0.022, 0.022, 1, 5), m.rope, 0.4, 0.72, 0, 0, 0, -1.05);
   }
 
-  private plant(x: number, z: number, k = 1, flowers = true): void {
+  plant(x: number, z: number, k = 1, flowers = true): void {
     const { kit, m, random } = this;
     kit.add(lathe([[0, 0], [0.22 * k, 0], [0.31 * k, 0.4 * k], [0.35 * k, 0.4 * k], [0.35 * k, 0.48 * k]], 12), m.clay, x, 0.08, z);
     for (let i = 0; i < 5; i++) {
@@ -638,7 +639,7 @@ class Builder {
     });
   }
 
-  private motorbike(): void {
+  motorbike(): void {
     const { kit, m } = this;
     for (const x of [-0.75, 0.75]) {
       kit.add(new THREE.TorusGeometry(0.36, 0.06, 7, 20), m.black, x, 0.42, 0);
@@ -680,16 +681,10 @@ class Builder {
     }
   }
 
-  /** The block of earth it all stands on. */
-  ground(): void {
-    const { kit, m } = this;
-    kit.box(37, 1.6, 27, m.earth, 5.2, -1.15, 1.8);
-  }
 }
 
 export function buildHaveli(): THREE.Group {
   const b = new Builder();
-  b.ground();
   b.courtyard();
   b.backWing();
   b.leftWing();
@@ -698,6 +693,6 @@ export function buildHaveli(): THREE.Group {
   b.garden();
   b.lane();
   b.lights();
-
+  buildMohalla(b);
   return b.kit.finish();
 }

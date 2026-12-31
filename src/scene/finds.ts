@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { FINDS, type FindId, type Notebook } from "../finds.ts";
 import { lathe } from "./kit.ts";
+import { clump, leafPaints } from "./leaves.ts";
 import { painted } from "./left.ts";
 import { seeded, sign } from "./textures.ts";
 
@@ -52,12 +53,9 @@ const eyes = (r: number, x: number, y: number, z: number, colour = "#120c16"): P
 const legs = (xs: number[], h: number, wide: number, r: number, colour: string): Parts =>
   xs.flatMap((x) => pair((s) => rod(r, h, x, h / 2, s * wide, colour)));
 
-function crown(colour: string, at: [number, number, number, number][], trunk = 2.6): Parts {
-  return [
-    rod(0.2, trunk, 0, trunk / 2, 0, "#5a3b26"),
-    ...at.map(([x, y, z, r]) => painted(new THREE.IcosahedronGeometry(r, 1).translate(x, y, z), colour)),
-  ];
-}
+const trunk = (h: number) => rod(0.2, h, 0, h / 2, 0, "#6b4a34");
+const crown = (at: [number, number, number, number][]): THREE.BufferGeometry =>
+  mergeGeometries(at.map(([x, y, z, r], i) => clump(r * 1.05, i + 70, 34).translate(x, y, z)));
 
 /** Two wings that open and close along the body. `sheet` is one of them, lying flat. */
 interface Wings {
@@ -69,6 +67,7 @@ interface Wings {
 }
 interface Made {
   body: Parts;
+  leaves?: THREE.BufferGeometry;
   wings?: Wings;
 }
 
@@ -123,8 +122,9 @@ const MAKE: Record<Exclude<FindId, "haveli" | "waris" | "savour">, () => Made> =
     ],
   }),
   hornbill: () => ({
+    leaves: crown([[-0.9, 3.3, -0.7, 1.05], [0.5, 3.9, -1, 1.1], [-0.2, 4.6, -0.8, 0.8]]),
     body: [
-      ...crown("#41763f", [[-0.9, 3.3, -0.7, 1.05], [0.5, 3.9, -1, 1.1], [-0.2, 4.6, -0.8, 0.8]]),
+      trunk(2.8),
       rod(0.09, 2.6, 0.6, 2.7, 0.35, "#5a3b26", Math.PI / 2),
       ball(0.55, 0.36, 0.3, 0.7, 3.2, 0.35, "#98938f", 0.5), ball(0.26, 0.25, 0.22, 1.18, 3.62, 0.35, "#aaa5a0"),
       cone(0.13, 0.85, 1.7, 3.5, 0.35, "#e8d9a4", -Math.PI / 2 - 0.35), cone(0.08, 0.32, 1.46, 3.76, 0.35, "#3a332e", -Math.PI / 2),
@@ -133,8 +133,9 @@ const MAKE: Record<Exclude<FindId, "haveli" | "waris" | "savour">, () => Made> =
     ],
   }),
   bats: () => ({
+    leaves: crown([[0, 4.8, 0, 1.3], [-0.9, 4.4, 1, 0.95], [-0.9, 4.4, -1, 0.95]]),
     body: [
-      ...crown("#3c6b3e", [[0, 4.8, 0, 1.3], [-0.9, 4.4, 1, 0.95], [-0.9, 4.4, -1, 0.95]], 4),
+      trunk(4),
       painted(new THREE.CylinderGeometry(0.08, 0.1, 4.2, 6).rotateX(Math.PI / 2).translate(0.6, 3.7, 0), "#5a3b26"),
       ...[-1.5, 0, 1.4].flatMap((z) => [
         ball(0.26, 0.6, 0.3, 0.6, 2.95, z, "#241c22"), ball(0.24, 0.22, 0.22, 0.66, 2.24, z, "#a8622c"),
@@ -150,8 +151,9 @@ const MAKE: Record<Exclude<FindId, "haveli" | "waris" | "savour">, () => Made> =
     wings: butterfly("#ec7d1f", "#1d1216", "#fff3dc"),
   }),
   devil: () => ({
+    leaves: crown([[0, 3, 0, 1.25], [0.6, 3.9, 0.2, 0.95], [-0.7, 3.8, -0.2, 0.9], [0, 4.7, 0, 0.75]]),
     body: [
-      ...crown("#2f6a3c", [[0, 3, 0, 1.25], [0.6, 3.9, 0.2, 0.95], [-0.7, 3.8, -0.2, 0.9], [0, 4.7, 0, 0.75]]),
+      trunk(2.6),
       ...Array.from({ length: 34 }, (_, i) => {
         const a = i * 2.4;
         const y = 2.3 + (i / 34) * 2.9;
@@ -292,6 +294,11 @@ export class Finds {
       const body = new THREE.Mesh(mergeGeometries(made.body), paint);
       body.castShadow = body.receiveShadow = true;
       group.add(body);
+      if (made.leaves) {
+        const leaves = new THREE.Mesh(made.leaves, leafPaints().leaf);
+        leaves.castShadow = leaves.receiveShadow = true;
+        group.add(leaves);
+      }
       if (eats) {
         const board = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.85), new THREE.MeshBasicMaterial({ map: sign(urdu, "#5a1420", "#ffe2a0") }));
         board.position.set(0, id === "haveli" ? 5.9 : 4.2, 1.3);

@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { archTrim, archWall, Kit, lathe, scaleUv } from "./kit.ts";
+import { clump, leafPaints, tuft } from "./leaves.ts";
 import { buildMohalla } from "./mohalla.ts";
+import { wear } from "./surfaces.ts";
 import * as paint from "./textures.ts";
 import { seeded } from "./textures.ts";
 
@@ -19,24 +21,24 @@ function materials() {
   const screen = (colour: string, repeat: number) =>
     standard({ map: tiled(paint.jali(colour), repeat), alphaTest: 0.45, side: THREE.DoubleSide });
   return {
-    brick: standard({
+    brick: wear(standard({
       map: tiled(paint.brick([14, 47, 42]), 0.5),
       bumpMap: tiled(paint.brick([0, 0, 0], true), 0.5),
       bumpScale: 1.4,
-    }),
-    brickDark: standard({ map: tiled(paint.brick([12, 42, 32]), 0.5) }),
-    lane: standard({ map: tiled(paint.brick([18, 22, 33]), 0.5) }),
-    plaster: standard({ map: tiled(paint.plaster(), 0.25) }),
-    trim: standard({ color: "#e9d3a8" }),
+    }), "brick", 2.6),
+    brickDark: wear(standard({ map: tiled(paint.brick([12, 42, 32]), 0.5) }), "brick", 2.6, 1, "#a89890"),
+    lane: wear(standard({ map: tiled(paint.brick([18, 22, 33]), 0.5) }), "paving", 3.2),
+    plaster: wear(standard({ map: tiled(paint.plaster(), 0.25) }), "plaster", 5, 1, "#ecd2a8"),
+    trim: wear(standard({ color: "#e9d3a8" }), "plaster", 3, 1, "#f2dfbd"),
     floor: standard({ map: tiled(paint.floor(), 1 / 1.6), roughness: 0.55 }),
-    terrace: standard({ map: tiled(paint.brick([20, 34, 50]), 0.5) }),
+    terrace: wear(standard({ map: tiled(paint.brick([20, 34, 50]), 0.5) }), "terrace", 2.8),
     wood: standard({
       map: tiled(paint.carving(), 1.25),
       bumpMap: tiled(paint.carving(true), 1.25),
       bumpScale: 2.5,
       roughness: 0.6,
     }),
-    beam: standard({ color: "#4a2918", roughness: 0.7 }),
+    beam: wear(standard({ color: "#4a2918", roughness: 0.7 }), "wood", 1.6, 1, "#6a3f28"),
     jali: screen("#5b3420", 2.4),
     stoneJali: screen("#d8b98a", 1.25),
     louvre: standard({ map: paint.louvre(), roughness: 0.75 }),
@@ -44,18 +46,19 @@ function materials() {
     plaque: standard({ map: paint.plaque() }),
     glass: new THREE.MeshBasicMaterial({ map: paint.stainedGlass() }),
     glow: new THREE.MeshBasicMaterial({ color: "#ffb45e" }),
-    dim: new THREE.MeshBasicMaterial({ color: "#a85f2c" }),
+    dim: new THREE.MeshBasicMaterial({ color: "#9a6438" }),
     dark: new THREE.MeshBasicMaterial({ color: "#1d0f14" }),
     flame: new THREE.MeshBasicMaterial({ color: "#ffe29a" }),
     brass: standard({ color: "#d9a441", metalness: 0.65, roughness: 0.35 }),
     iron: standard({ color: "#3c4450", metalness: 0.5, roughness: 0.5 }),
     clay: standard({ color: "#b9633c" }),
-    water: standard({ color: "#2f9fae", emissive: "#12606f", emissiveIntensity: 0.7, roughness: 0.08 }),
+    water: standard({ color: "#1d6470", emissive: "#0c3a44", emissiveIntensity: 0.5, roughness: 0.05, metalness: 0.2 }),
     tile: standard({ color: "#2f7f8f", roughness: 0.35 }),
-    leaf: standard({ color: "#3d7a45", flatShading: true }),
-    leafDark: standard({ color: "#2a5c3c", flatShading: true }),
-    grass: standard({ color: "#3c6340" }),
-    earth: standard({ color: "#6b4630" }),
+    ...leafPaints(),
+    pad: standard({ color: "#3d7a45" }),
+    lawn: wear(standard({ color: "#3c6340" }), "grass", 4, 1, "#c9cfae"),
+    earth: wear(standard({ color: "#6b4630" }), "earth", 3, 1, "#c9a78c"),
+    bark: wear(standard({ color: "#5a4030" }), "wood", 0.6, 1.6, "#7d6350"),
     khes: standard({ map: tiled(paint.khes(), 1), side: THREE.DoubleSide }),
     rope: standard({ color: "#c9a873" }),
     red: standard({ color: "#b3262b", roughness: 0.35, metalness: 0.2 }),
@@ -520,7 +523,7 @@ export class Builder {
       const a = (i / 5) * Math.PI * 2 + random();
       const r = 0.17 * k;
       const y = 0.72 * k + random() * 0.35 * k;
-      kit.add(new THREE.IcosahedronGeometry(0.24 * k, 0), i % 2 ? m.leaf : m.leafDark, x + Math.cos(a) * r, y, z + Math.sin(a) * r, random(), random());
+      kit.add(clump(0.3 * k, i + 1, 12), i % 2 ? m.leaf : m.leafDark, x + Math.cos(a) * r, y, z + Math.sin(a) * r, random(), random());
       if (flowers) kit.add(new THREE.IcosahedronGeometry(0.075 * k, 0), m.rose, x + Math.cos(a) * r * 1.7, y + 0.16 * k, z + Math.sin(a) * r * 1.7);
     }
   }
@@ -537,7 +540,7 @@ export class Builder {
       }
       kit.add(lathe([[0.3, 0], [0.12, 0.25], [0.1, 0.8], [0.5, 1], [0.55, 1.08], [0.1, 1.02], [0.05, 1.3], [0, 1.4]], 12), m.trim, 0, 0.3, 0);
       for (const [x, z] of [[0.8, 0.5], [-0.7, -0.7], [-0.9, 0.6]] as const) {
-        kit.add(new THREE.CircleGeometry(0.2, 9), m.leaf, x, 0.39, z, -Math.PI / 2);
+        kit.add(new THREE.CircleGeometry(0.2, 9), m.pad, x, 0.39, z, -Math.PI / 2);
         kit.add(new THREE.ConeGeometry(0.1, 0.14, 7), m.rose, x, 0.46, z);
       }
     });
@@ -552,30 +555,30 @@ export class Builder {
   garden(): void {
     const { kit, m, random } = this;
     const x0 = 17.6;
-    kit.box(9.6, 0.5, 15.5, m.grass, x0, -0.2, 1.8);
+    kit.box(9.6, 0.5, 15.5, m.lawn, x0, -0.2, 1.8);
     for (const [x, z, w, d] of [[x0, 9.4, 10, 0.4], [x0, -5.8, 10, 0.4], [x0 + 4.8, 1.8, 0.4, 15.6]] as const) {
       kit.box(w, 1, d, m.brick, x, 0.45, z);
       kit.box(w + 0.1, 0.1, d + 0.14, m.trim, x, 0.98, z);
     }
     // grass, a worn path to the well, and a vegetable bed
     kit.box(1.3, 0.04, 13.6, m.earth, x0 + 0.6, 0.05, 1.8, 0, 0.06);
-    const blade = new THREE.ConeGeometry(0.07, 0.4, 3);
-    for (let i = 0; i < 260; i++) {
+    const blade = tuft(0.42);
+    for (let i = 0; i < 520; i++) {
       const x = x0 - 4.4 + random() * 8.8;
       const z = -5.2 + random() * 14;
       if (Math.abs(x - x0 - 0.6) < 0.8) continue;
-      kit.add(blade, i % 3 ? m.leafDark : m.leaf, x, 0.18, z, random() * 0.5 - 0.25, 0, random() * 0.5 - 0.25);
+      kit.add(blade, m.grass, x, 0.03, z, 0, random() * 6, 0);
     }
     // neem
     kit.at(x0 + 2.6, 0, -2.6, 0, () => {
-      kit.add(lathe([[0.62, 0], [0.4, 0.5], [0.32, 2.4], [0.24, 3.8]], 8), m.earth);
-      kit.add(new THREE.CylinderGeometry(0.1, 0.2, 2, 6), m.earth, 0.7, 3.9, 0.2, 0, 0, -0.8);
-      kit.add(new THREE.CylinderGeometry(0.1, 0.2, 2, 6), m.earth, -0.6, 4, -0.2, 0.2, 0, 0.8);
+      kit.add(lathe([[0.62, 0], [0.4, 0.5], [0.32, 2.4], [0.24, 3.8]], 12), m.bark);
+      kit.add(new THREE.CylinderGeometry(0.1, 0.2, 2, 6), m.bark, 0.7, 3.9, 0.2, 0, 0, -0.8);
+      kit.add(new THREE.CylinderGeometry(0.1, 0.2, 2, 6), m.bark, -0.6, 4, -0.2, 0.2, 0, 0.8);
       for (let i = 0; i < 26; i++) {
         const a = random() * Math.PI * 2;
         const r = Math.sqrt(random()) * 2.1;
         const size = 0.55 + random() * 0.6;
-        kit.add(new THREE.IcosahedronGeometry(size, 1), i % 3 ? m.leaf : m.leafDark, Math.cos(a) * r, 5.1 + random() * 1.7 - r * 0.3, Math.sin(a) * r, random() * 3, random() * 3);
+        kit.add(clump(size * 1.25, i + 40, 30), i % 3 ? m.leaf : m.leafDark, Math.cos(a) * r, 5.1 + random() * 1.7 - r * 0.3, Math.sin(a) * r, random() * 3, random() * 3);
       }
       // swing
       for (const z of [-0.35, 0.35]) kit.box(0.03, 2.7, 0.03, m.rope, -1.4, 2.6, z);
@@ -599,7 +602,7 @@ export class Builder {
 
   private plantBed(x: number, z: number): void {
     const { kit, m, random } = this;
-    kit.add(new THREE.IcosahedronGeometry(0.42, 1), random() > 0.5 ? m.leaf : m.leafDark, x, 0.35, z, random(), random());
+    kit.add(clump(0.5, Math.round(x * 10 + z) + 500, 18), random() > 0.5 ? m.leaf : m.leafDark, x, 0.35, z, random(), random());
     for (let i = 0; i < 4; i++) {
       const a = random() * 6.28;
       kit.add(new THREE.IcosahedronGeometry(0.09, 0), random() > 0.3 ? m.rose : m.marigold, x + Math.cos(a) * 0.32, 0.62, z + Math.sin(a) * 0.32);

@@ -39,7 +39,7 @@ On Halloween, 446 computers got in. Each rule was run over their real tries, in 
 | Both | 331 (74%) | 6 |
 | Keys only, no passwords | 444 (99.6%) | 1 |
 
-Blocking after three tries is the advice everyone gives, and on its own it stopped the fewest: most of them guessed right before the third miss. The 2 that keys didn't stop were already inside when the day began, so their login isn't in the recording.
+Blocking after a few wrong tries is common advice, and on its own it stopped the fewest: most of them guessed right before the third miss. The 2 that keys didn't stop were already inside when the day began, so their login isn't in the recording.
 
 These servers accept easy passwords on purpose, so more people got in than would at a well-kept one. And nobody can know what a blocked attacker would have tried next.
 

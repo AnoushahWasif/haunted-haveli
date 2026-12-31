@@ -334,3 +334,53 @@ export function plaque(): THREE.CanvasTexture {
     g.fillText("حویلی", w / 2, h / 2);
   });
 }
+
+/** Hand-painted shop board. */
+export function sign(text: string, ground: string, ink: string): THREE.CanvasTexture {
+  return paint(512, 128, (g, w, h) => {
+    g.fillStyle = ground;
+    g.fillRect(0, 0, w, h);
+    g.strokeStyle = ink;
+    g.lineWidth = 6;
+    g.strokeRect(8, 8, w - 16, h - 16);
+    for (const x of [44, w - 44]) star(g, x, h / 2, 17, ink);
+    g.fillStyle = ink;
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.direction = "rtl";
+    g.font = '600 62px "Noto Nastaliq Urdu", "Urdu Typesetting", "Geeza Pro", "Noto Naskh Arabic", serif';
+    g.fillText(text, w / 2, h / 2, w - 150);
+  });
+}
+
+/** Striped awning cloth. */
+export function stripes(a: string, b: string): THREE.CanvasTexture {
+  return paint(256, 64, (g, w, h) => {
+    for (let i = 0; i < 10; i++) {
+      g.fillStyle = i % 2 ? a : b;
+      g.fillRect((i * w) / 10, 0, w / 10 + 1, h);
+    }
+  });
+}
+
+/** Truck art: flowers, diamonds and borders in every colour at once. */
+export function truckArt(): THREE.CanvasTexture {
+  return paint(256, 192, (g, w, h) => {
+    g.fillStyle = "#b3262b";
+    g.fillRect(0, 0, w, h);
+    const colours = ["#f2b632", "#2f9e6b", "#f6efe0", "#2d74c4", "#ef8a22"];
+    for (let i = 0; i < 16; i++) {
+      for (const y of [10, h - 10]) star(g, (i + 0.5) * (w / 16), y, 8, colours[i % 5] ?? "#fff");
+    }
+    g.fillStyle = "#1f5f7a";
+    g.fillRect(16, 24, w - 32, h - 48);
+    for (const [x, y, r] of [[w / 2, h / 2, 34], [58, h / 2, 22], [w - 58, h / 2, 22]] as const) {
+      for (let p = 0; p < 8; p++) {
+        const a = (p * Math.PI) / 4;
+        dot(g, x + Math.cos(a) * r * 0.7, y + Math.sin(a) * r * 0.7, r * 0.36, p % 2 ? "#f2b632" : "#d9487d");
+      }
+      dot(g, x, y, r * 0.42, "#f6efe0");
+      dot(g, x, y, r * 0.2, "#b3262b");
+    }
+  });
+}

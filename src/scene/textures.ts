@@ -294,6 +294,41 @@ export function fresco(): THREE.CanvasTexture {
   });
 }
 
+/** Painted wall pattern, one repeat: cream eight-sided frames on brick red, a flower in each. */
+export function frieze(): THREE.CanvasTexture {
+  return paint(256, 256, (g, w, h) => {
+    g.fillStyle = "#7d3a2c";
+    g.fillRect(0, 0, w, h);
+    const petals = (x: number, y: number, r: number, n: number, colour: string) => {
+      for (let p = 0; p < n; p++) {
+        const a = (p * Math.PI * 2) / n;
+        dot(g, x + Math.cos(a) * r * 0.62, y + Math.sin(a) * r * 0.62, r * 0.38, colour);
+      }
+    };
+    // drawn past the edges too, so the repeat has no seam
+    for (let i = -1; i <= 2; i++) {
+      for (let j = -1; j <= 2; j++) {
+        const x = i * 128 + 64;
+        const y = j * 128 + 64;
+        g.beginPath();
+        for (let k = 0; k < 8; k++) g.lineTo(x + Math.cos((k + 0.5) * (Math.PI / 4)) * 62, y + Math.sin((k + 0.5) * (Math.PI / 4)) * 62);
+        g.closePath();
+        g.fillStyle = (i + j) % 2 ? "#dcc9a0" : "#3f6257";
+        g.fill();
+        g.strokeStyle = "#e0d0ab";
+        g.lineWidth = 7;
+        g.stroke();
+        const light = (i + j) % 2;
+        petals(x, y, 46, 8, light ? "#4d6f52" : "#c08d45");
+        petals(x, y, 30, 6, light ? "#9c4535" : "#f0dfba");
+        dot(g, x, y, 9, light ? "#e2ac45" : "#a63a2c");
+        dot(g, x + 64, y + 64, 13, "#e2ac45");
+        dot(g, x + 64, y + 64, 6, "#2d5f7f");
+      }
+    }
+  });
+}
+
 function dot(g: CanvasRenderingContext2D, x: number, y: number, r: number, fill: string): void {
   g.beginPath();
   g.arc(x, y, r, 0, Math.PI * 2);

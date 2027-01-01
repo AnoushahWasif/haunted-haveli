@@ -62,6 +62,10 @@ Breaking in is often only the first half. Some visitors didn't want the server a
 
 The toll plaza is the defence. Stop email, or close it: a server that passes nothing on can't be used against anyone else. The recording has the port each request was for, which is how they're sorted, but not what was in it. The fake servers only pretended to pass anything on, so none of it arrived. The two cities are there for the picture, and nobody knows where these were really going.
 
+| Badshahi Masjid, Lahore | Faisal Mosque, Islamabad |
+|---|---|
+| ![Red stone prayer hall with three marble domes, a walled court and a gatehouse](docs/lahore.jpg) | ![White folded roof with lit seams between four thin minarets](docs/islamabad.jpg) |
+
 ### Things to find
 
 ![A spotted owlet on an old wall by the Badshahi Masjid, with its name in Urdu](docs/finds.jpg)
@@ -149,7 +153,7 @@ e2e/            browser tests, laptop and phone size
 
 ## Tests
 
-108 unit tests for the site, 67 for the pipeline, and 18 browser tests run at two screen sizes. The browser tests check that each night ends on the recorded number of tries, that HTML typed by an attacker stays text, that a damaged night file gives a clear message, that no model has a broken point, and that axe finds no accessibility faults. They run again on the live site after each deploy.
+108 unit tests for the site, 67 for the pipeline, and 19 browser tests run at two screen sizes. The browser tests check that each night ends on the recorded number of tries, that HTML typed by an attacker stays text, that a damaged night file gives a clear message, that no model has a broken point, and that axe finds no accessibility faults. They run again on the live site after each deploy.
 
 ## Limits
 
@@ -188,6 +192,8 @@ These started as scans and models that other people share. I made them smaller a
 | Rickshaws | [Low poly QINGQI Rickshaw for Mobile games](https://sketchfab.com/3d-models/99a87f79f5bb45ab83d6379d98cf9838) | Junaid_shakoor | only made smaller |
 
 The Innovation Studio scans are of specimens at the Carnegie Museum of Natural History, and the deer is at the National Museum of Nature and Science in Tokyo.
+
+The two mosques were built by looking at photographs on Wikimedia Commons, mainly [Badshahi Masjid by Romero Maia](https://en.wikipedia.org/wiki/File:Badshahi_Mosque_front_picture.jpg) and [Faisal Mosque by Ali Mujtaba](https://en.wikipedia.org/wiki/File:Ali_Mujtaba_WLM2015_FAISAL_MOSQUE_m_10.jpg). No photo is used in the game.
 
 ## License
 

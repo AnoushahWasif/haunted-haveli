@@ -45,7 +45,9 @@ export class Stage {
   road: Road | null = null;
   private roadOpens: Promise<void> | null = null;
   private roadReady = false;
-  private readonly dressed: Promise<void>;
+  private houseReady = false;
+  /** Settles when the house can be drawn without stopping the page. */
+  readonly ready: Promise<void>;
   private flight: { eye: THREE.Vector3; look: THREE.Vector3 } | null = null;
 
   private readonly notebook: Notebook;
@@ -76,11 +78,21 @@ export class Stage {
     this.controls.addEventListener("start", () => (this.flight = null));
     this.resize();
     this.goHome(true);
-    this.dressed = this.dress();
+    this.ready = this.openHouse();
     if (this.quality.look) void this.lookAhead();
   }
 
-  /** The camera effects come after the first picture. Without them it's the same scene, plainer. */
+  /** The effects come first because they decide how every material is compiled. */
+  private async openHouse(): Promise<void> {
+    if (!this.chipless) {
+      await within(3000, this.dress());
+      await within(8000, this.compile(this.scene)).catch(() => undefined); // then it compiles as it draws
+    }
+    this.houseReady = true;
+    this.rested = 1;
+  }
+
+  /** The camera effects. Without them it's the same scene, plainer. */
   private async dress(): Promise<void> {
     if (!this.quality.look) return;
     try {
@@ -95,7 +107,7 @@ export class Stage {
 
   /** Get the road ready while nobody is waiting for it. Phones don't: it's a few megabytes. */
   private async lookAhead(): Promise<void> {
-    await this.dressed;
+    await this.ready;
     await photographs();
     await idle();
     void this.openRoad();
@@ -116,7 +128,7 @@ export class Stage {
     road.scene.environmentIntensity = 1.4;
     road.scene.fog = this.roadHaze;
     if (!this.chipless) {
-      await this.dressed;
+      await this.ready;
       await within(1500, Promise.all([photographs(), models()]));
       await within(6000, this.compile(road.scene)).catch(() => undefined); // then it compiles as it draws
     }
@@ -258,7 +270,7 @@ export class Stage {
     this.haze.far = away + 62;
     this.roadHaze.near = away + 30;
     this.roadHaze.far = away + 110;
-    if (this.view === "road" && !this.roadReady) return; // the last picture stays up
+    if (!(this.view === "road" ? this.roadReady : this.houseReady)) return; // the last picture stays up
     // Without a chip the picture changes twice a second, so buttons still answer at once.
     this.rested += dt;
     if (this.chipless && this.rested < 0.5) return;

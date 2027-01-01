@@ -17,7 +17,7 @@ function glow(size: THREE.Vector2): UnrealBloomPass {
 }
 
 /** What a camera would add: soft dark corners where things meet, and a glow round the lamps.
- * Loaded after the first picture, and only where there's a graphics chip to spare. */
+ * Only where there's a graphics chip to spare. */
 export class Look {
   private readonly composer: EffectComposer;
   private readonly first: RenderPass;

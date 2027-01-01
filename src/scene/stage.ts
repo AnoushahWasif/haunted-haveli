@@ -2,10 +2,13 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import type { FindId, Notebook } from "../finds.ts";
 import { buildHaveli } from "./haveli.ts";
+import { models } from "./models.ts";
 import { Quality } from "./quality.ts";
 import { Road } from "./road.ts";
 import type { Look } from "./look.ts";
 import { HAZE, nightSky } from "./sky.ts";
+import { photographs } from "./surfaces.ts";
+import { breathe, idle, within } from "./wait.ts";
 
 const HOME = { eye: new THREE.Vector3(33, 31, 50.5), look: new THREE.Vector3(3.6, 4.6, 1) };
 /** A tall phone looks at the house and leaves the garden for a drag or a tap. */
@@ -38,8 +41,11 @@ export class Stage {
   private readonly sky = nightSky();
   private view: View = "house";
   private stop: Stop = "all";
-  /** Built the first time someone goes there. */
+  /** Built while the house is being looked at, or when someone goes there first. */
   road: Road | null = null;
+  private roadOpens: Promise<void> | null = null;
+  private roadReady = false;
+  private readonly dressed: Promise<void>;
   private flight: { eye: THREE.Vector3; look: THREE.Vector3 } | null = null;
 
   private readonly notebook: Notebook;
@@ -70,7 +76,8 @@ export class Stage {
     this.controls.addEventListener("start", () => (this.flight = null));
     this.resize();
     this.goHome(true);
-    void this.dress();
+    this.dressed = this.dress();
+    if (this.quality.look) void this.lookAhead();
   }
 
   /** The camera effects come after the first picture. Without them it's the same scene, plainer. */
@@ -78,11 +85,67 @@ export class Stage {
     if (!this.quality.look) return;
     try {
       const { Look } = await import("./look.ts");
+      if (!this.quality.look) return; // it got slow in the meantime
       this.look = new Look(this.renderer, this.scene, this.camera);
       this.resize();
     } catch {
       this.look = null;
     }
+  }
+
+  /** Get the road ready while nobody is waiting for it. Phones don't: it's a few megabytes. */
+  private async lookAhead(): Promise<void> {
+    await this.dressed;
+    await photographs();
+    await idle();
+    void this.openRoad();
+  }
+
+  private openRoad(): Promise<void> {
+    this.roadOpens ??= this.buildRoad();
+    return this.roadOpens;
+  }
+
+  /** The slow part is the graphics driver compiling the materials. Drawing straight away would
+   * stop the page until it's done, so they're handed over first and nothing is drawn till then. */
+  private async buildRoad(): Promise<void> {
+    const road = new Road(this.notebook);
+    this.road = road;
+    road.scene.background = this.sky;
+    road.scene.environment = this.scene.environment;
+    road.scene.environmentIntensity = 1.4;
+    road.scene.fog = this.roadHaze;
+    if (!this.chipless) {
+      await this.dressed;
+      await within(1500, Promise.all([photographs(), models()]));
+      await within(6000, this.compile(road.scene)).catch(() => undefined); // then it compiles as it draws
+    }
+    this.roadReady = true;
+    this.rested = 1;
+  }
+
+  private async compile(scene: THREE.Scene): Promise<void> {
+    const meshes: THREE.Mesh[] = [];
+    scene.traverse((o) => {
+      if (o instanceof THREE.Mesh) meshes.push(o);
+    });
+    const pictures = new Set<THREE.Texture>();
+    const compiling: Promise<unknown>[] = [];
+    for (const mesh of meshes) {
+      // a material is compiled for where it will be drawn
+      this.renderer.setRenderTarget(this.look?.canvas ?? null);
+      compiling.push(this.renderer.compileAsync(mesh, this.camera, scene));
+      this.renderer.setRenderTarget(null);
+      for (const material of [mesh.material].flat()) {
+        for (const value of Object.values(material)) if (value instanceof THREE.Texture && !value.isRenderTargetTexture) pictures.add(value);
+      }
+      await breathe();
+    }
+    for (const picture of pictures) {
+      this.renderer.initTexture(picture);
+      await breathe();
+    }
+    await Promise.all(compiling);
   }
 
   private limit(): void {
@@ -99,15 +162,9 @@ export class Stage {
     this.goHome(now);
   }
 
-  /** Go to the road, or back to the house. */
-  show(view: View): void {
-    if (view === "road" && !this.road) {
-      this.road = new Road(this.notebook);
-      this.road.scene.background = this.sky;
-      this.road.scene.environment = this.scene.environment;
-      this.road.scene.environmentIntensity = 1.4;
-      this.road.scene.fog = this.roadHaze;
-    }
+  /** Go to the road, or back to the house. Done when there is something to see. */
+  async show(view: View): Promise<void> {
+    const ready = view === "road" ? this.openRoad() : undefined;
     this.view = view;
     this.stop = "all";
     this.limit();
@@ -115,6 +172,7 @@ export class Stage {
     this.goHome(true);
     this.renderer.shadowMap.needsUpdate = true;
     this.rested = 1;
+    await ready;
   }
 
   /** Go up close to something on the road. */
@@ -183,10 +241,7 @@ export class Stage {
 
   draw(dt: number): void {
     if (this.quality.tooSlow(dt)) {
-      if (!this.quality.look) {
-        this.look?.dispose();
-        this.look = null;
-      }
+      if (!this.quality.look) this.look?.plain();
       this.resize();
       this.renderer.shadowMap.autoUpdate = this.quality.shadowsMove;
     }
@@ -203,6 +258,7 @@ export class Stage {
     this.haze.far = away + 62;
     this.roadHaze.near = away + 30;
     this.roadHaze.far = away + 110;
+    if (this.view === "road" && !this.roadReady) return; // the last picture stays up
     // Without a chip the picture changes twice a second, so buttons still answer at once.
     this.rested += dt;
     if (this.chipless && this.rested < 0.5) return;

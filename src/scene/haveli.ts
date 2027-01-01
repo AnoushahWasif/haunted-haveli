@@ -43,9 +43,12 @@ function materials() {
     stoneJali: screen("#d8b98a", 1.25),
     louvre: standard({ map: paint.louvre(), roughness: 0.75 }),
     fresco: standard({ map: paint.fresco() }),
+    frieze: standard({ map: tiled(paint.frieze(), 1.8) }),
+    hood: wear(standard({ color: "#f0e6d2", side: THREE.DoubleSide }), "plaster", 2, 0.8, "#fff4e0"),
     plaque: standard({ map: paint.plaque() }),
     glass: new THREE.MeshBasicMaterial({ map: paint.stainedGlass() }),
     glow: new THREE.MeshBasicMaterial({ color: "#ffb45e" }),
+    glowSoft: new THREE.MeshBasicMaterial({ color: "#c9853f" }),
     dim: new THREE.MeshBasicMaterial({ color: "#9a6438" }),
     dark: new THREE.MeshBasicMaterial({ color: "#1d0f14" }),
     flame: new THREE.MeshBasicMaterial({ color: "#ffe29a" }),
@@ -141,7 +144,8 @@ export class Builder {
     this.fanlight(w / 2 + 0.02, h + 0.1, lit);
   }
 
-  /** Jharoka: the closed wooden balcony that leans out over the yard. */
+  /** Jharoka: the wooden balcony that leans out over the yard, arched on every side, under a
+   * ribbed white hood. Modelled on the ones at the Haveli of Nau Nihal Singh in Lahore. */
   jharoka(scale = 1): void {
     const { kit, m } = this;
     const sides = 8;
@@ -151,23 +155,44 @@ export class Builder {
       kit.add(scaleUv(g, Math.round(top * scale * 6.2), h), mat, 0, y, 0, 0, turn);
     };
     const pendant = lathe([[0, -0.5], [0.09, -0.42], [0.05, -0.3], [0.2, -0.12], [0.24, 0]], 8);
-    kit.add(pendant, m.beam, 0, -1.05, 0.25);
-    ring(1.2, 0.22, 1, m.wood, -0.5);
+    kit.add(pendant, m.beam, 0, -0.85, 0.25);
+    ring(1.2, 0.22, 0.85, m.wood, -0.42);
     ring(1.33, 1.24, 0.13, m.beam, 0.05);
-    ring(1.22, 1.22, 0.78, m.wood, 0.5, true);
-    ring(1.33, 1.33, 0.1, m.beam, 0.93);
-    ring(1.02, 1.02, 1.5, m.glow, 1.7, true);
-    ring(1.17, 1.17, 1.5, m.jali, 1.7, true);
-    const post = lathe([[0.07, 0], [0.07, 0.15], [0.045, 0.22], [0.075, 0.6], [0.045, 1.2], [0.08, 1.35], [0.08, 1.5]], 6);
-    for (let i = 0; i < sides; i++) {
-      const a = (i / sides) * Math.PI * 2;
-      if (Math.cos(a) < -0.1) continue;
-      kit.add(post, m.beam, Math.sin(a) * 1.2 * scale, 0.96, Math.cos(a) * 1.2 * scale);
+    ring(1.22, 1.22, 0.6, m.wood, 0.4, true);
+    ring(1.33, 1.33, 0.1, m.beam, 0.74);
+    ring(0.98, 0.98, 1.4, m.glow, 1.45, true);
+    ring(1.28, 1.2, 0.14, m.wood, 2.2);
+    const reach = 1.1 * scale; // from the middle to a side
+    const wide = 2 * reach * Math.tan(Math.PI / sides);
+    const post = lathe([[0.07, 0], [0.07, 0.15], [0.045, 0.22], [0.075, 0.55], [0.045, 1.05], [0.08, 1.2], [0.08, 1.4]], 6);
+    for (let i = -2; i <= 2; i++) {
+      kit.at(0, 0, 0, (i * Math.PI) / 4, () => {
+        kit.add(archWall(wide, 1.38, wide * 0.78, 1.24, 0.06), m.beam, 0, 0.78, reach - 0.06);
+        kit.box(wide * 0.8, 0.42, 0.02, m.jali, 0, 1, reach - 0.05);
+        kit.box(wide * 0.8, 0.05, 0.05, m.beam, 0, 1.22, reach - 0.05);
+        kit.box(0.035, 0.85, 0.03, m.beam, 0, 1.6, reach - 0.06);
+      });
+      kit.at(0, 0, 0, (i * Math.PI) / 4 + turn, () => kit.add(post, m.beam, 0, 0.78, 1.2 * scale));
     }
-    ring(1.3, 1.22, 0.16, m.wood, 2.5);
-    ring(1.25, 1.75, 0.26, m.beam, 2.68);
-    ring(0.1, 1.3, 0.62, m.beam, 3.1);
-    kit.add(lathe([[0.07, 0], [0.12, 0.1], [0.04, 0.2], [0.07, 0.3], [0, 0.48]], 8), m.brass, 0, 3.38, 0);
+    kit.at(0, 2.26, 0, 0, () => this.hood(1.52 * scale));
+  }
+
+  /** The ribbed white half-dome over a balcony, with a lip that hangs down between the ribs. */
+  private hood(r: number): void {
+    const { kit, m } = this;
+    const ribs = 20;
+    const g = lathe([[0.9, 0.02], [1.02, -0.1], [1.03, -0.05], [0.95, 0.08], [0.9, 0.2], [0.8, 0.36], [0.62, 0.5], [0.38, 0.59], [0.14, 0.63], [0, 0.64]], ribs * 4);
+    const at = g.getAttribute("position");
+    for (let i = 0; i < at.count; i++) {
+      const a = Math.atan2(at.getZ(i), at.getX(i));
+      const bulge = Math.abs(Math.sin((a * ribs) / 2));
+      const lip = at.getY(i) < 0 ? 0.07 * bulge : 0;
+      const k = r * (0.93 + 0.07 * bulge);
+      at.setXYZ(i, at.getX(i) * k, at.getY(i) - lip, at.getZ(i) * k);
+    }
+    g.computeVertexNormals();
+    kit.add(scaleUv(g, 8, 1.5), m.hood);
+    kit.add(lathe([[0.09, 0], [0.13, 0.05], [0.04, 0.12], [0.07, 0.19], [0, 0.34]], 8), m.hood, 0, 0.62, 0);
   }
 
   /** Long wooden gallery along the top floor, with turned posts and a pierced railing. */
@@ -271,9 +296,10 @@ export class Builder {
       kit.at(0, STOREY, 0, 0, () => {
         kit.box(length, STOREY, 0.34, m.brick, 0, STOREY / 2, -0.2);
         this.cornice(length + 0.2, -0.05);
-        for (const x of [-6.3, 0, 6.3]) kit.at(x, 0.95, 0.1, 0, () => this.jharoka(x ? 1 : 1.18));
+        for (const x of [-6.3, 0, 6.3]) kit.at(x, 0.8, 0.1, 0, () => this.jharoka(x ? 1 : 1.25));
         for (const x of [-9.4, -3.2, 3.2, 9.4]) kit.at(x, 0.95, 0, 0, () => this.window(x !== 9.4));
-        for (const x of [-7.95, -4.7, -1.72, 1.72, 4.7, 7.95]) this.niche(x, 1.1);
+        for (const x of [-10.55, -8.05, -4.6, -1.9, 1.9, 4.6, 8.05, 10.55]) this.painted(x, 0.35, 0.55, 2.75);
+        this.painted(0, 3.25, length - 0.2, 0.5);
       });
       // top floor: the gallery, with doors opening on to it
       kit.at(0, STOREY * 2, 0, 0, () => {
@@ -288,16 +314,57 @@ export class Builder {
         this.cornice(length + 0.2, 0.02);
         kit.at(0, 0.1, 0.02, 0, () => this.parapet(length));
         for (const side of [-1, 1]) kit.at((side * length) / 2, 0.1, -depth / 2, Math.PI / 2, () => this.parapet(depth));
-        this.mumti(-8.3, -2.6);
-        this.pigeonLoft(7.6, -2.4);
+        this.pigeonLoft(-8.6, -2.4);
+        this.lookout(8.6, -2.5);
       });
     });
   }
 
-  private niche(x: number, y: number): void {
+  /** Wall painting in a plaster frame. Old Lahore fronts are covered in it. `y` is its foot. */
+  private painted(x: number, y: number, w: number, h: number): void {
     const { kit, m } = this;
-    kit.add(archTrim(0.5, 1.25, 0.08, 0.08), m.trim, x, y, -0.02);
-    kit.box(0.5, 1.05, 0.02, m.brickDark, x, y + 0.52, -0.015);
+    kit.box(w, h, 0.03, m.frieze, x, y + h / 2, -0.02);
+    for (const side of [-1, 1]) {
+      kit.box(0.07, h + 0.14, 0.08, m.trim, x + (side * (w + 0.07)) / 2, y + h / 2, -0.01);
+      kit.box(w + 0.14, 0.07, 0.08, m.trim, x, y + h / 2 + (side * (h + 0.07)) / 2, -0.01);
+    }
+  }
+
+  /** The white tower on the roof, walled with pierced screens so the family could look out unseen. */
+  private lookout(x: number, z: number): void {
+    const { kit, m } = this;
+    const w = 3.4;
+    const d = 2.8;
+    const h = 4.4;
+    kit.at(x, 0, z, 0, () => {
+      kit.box(w, h, d, m.hood, 0, h / 2, 0);
+      const screen = (px: number, y: number) => {
+        kit.box(0.6, 1.15, 0.02, m.glowSoft, px, y + 0.58, 0.01);
+        kit.box(0.6, 1.15, 0.02, m.jali, px, y + 0.58, 0.05);
+        kit.add(archTrim(0.6, 1.2, 0.09, 0.09), m.hood, px, y, 0);
+      };
+      const face = (length: number, door: boolean) => {
+        const n = Math.floor(length / 0.85);
+        for (const y of [0.35, 1.75]) {
+          for (let i = 0; i < n; i++) {
+            const px = (i - (n - 1) / 2) * 0.85;
+            if (!(door && y < 1 && Math.abs(px) < 0.9)) screen(px, y);
+          }
+          kit.box(length, 0.09, 0.14, m.trim, 0, y + 1.3, 0.02);
+        }
+        kit.at(0, 0, 0.04, 0, () => this.painted(0, 3.3, length - 0.3, 0.55));
+        if (door) kit.at(0, 0, 0.02, 0, () => this.door(1, 1.25, false));
+      };
+      kit.at(0, 0, d / 2, 0, () => face(w, true));
+      for (const s of [-1, 1]) kit.at((s * w) / 2, 0, 0, (s * Math.PI) / 2, () => face(d, false));
+      kit.box(w + 1.1, 0.1, d + 1.1, m.beam, 0, h + 0.03, 0);
+      kit.box(w + 0.5, 0.16, d + 0.5, m.trim, 0, h - 0.1, 0);
+      kit.at(0, h + 0.05, 0, Math.PI / 8, () => {
+        kit.add(scaleUv(new THREE.CylinderGeometry(1, 1.05, 0.8, 8), 6, 0.8), m.frieze, 0, 0.4, 0);
+        kit.add(new THREE.CylinderGeometry(1.25, 1.1, 0.14, 8), m.hood, 0, 0.87, 0);
+      });
+      kit.at(0, h + 1, 0, 0, () => this.hood(1.1));
+    });
   }
 
   /** The small stair room every flat roof has. */
@@ -355,7 +422,8 @@ export class Builder {
         this.cornice(length + 0.1, -0.05);
         for (const x of [-4.4, 4.4]) kit.at(x, 0.95, 0.1, 0, () => this.jharoka(0.95));
         for (const x of [-1.5, 1.5]) kit.at(x, 0.95, 0, 0, () => this.window(x > 0));
-        for (const x of [-2.95, 0, 2.95]) this.niche(x, 1.1);
+        for (const x of [-2.55, 0, 2.55]) this.painted(x, 0.35, 0.55, 2.75);
+        this.painted(0, 3.2, length - 0.2, 0.42);
         this.chajja(length + 0.3, 3.95, 0.8);
       });
       kit.at(0, STOREY * 2, 0, 0, () => {
@@ -413,11 +481,15 @@ export class Builder {
       kit.add(archWall(w, h, opening, 3.9, 0.4), m.brick, 0, 0, -1.6);
       for (const side of [-1, 1]) kit.box(1.5, h, 1.7, m.brickDark, side * (w / 2 - 0.75), h / 2, -0.4);
       kit.box(w, 0.3, 2.6, m.terrace, 0, h - 0.1, -0.3);
-      kit.add(archTrim(opening, 3.9, 0.28, 0.14), m.trim, 0, 0, 0.88);
-      kit.add(archTrim(opening + 0.56, 4.2, 0.09, 0.2), m.brass, 0, 0, 0.88);
+      // carved wooden surround, a deeper arch inside a wider one, on thin turned columns
+      kit.add(archTrim(opening, 3.9, 0.2, 0.34), m.beam, 0, 0, 0.72);
+      kit.add(archTrim(opening + 0.4, 4.12, 0.26, 0.2), m.wood, 0, 0, 0.88);
+      kit.add(archTrim(opening + 0.92, 4.4, 0.07, 0.24), m.trim, 0, 0, 0.88);
+      const column = lathe([[0.13, 0], [0.13, 0.3], [0.07, 0.4], [0.1, 0.7], [0.065, 1.9], [0.1, 2.3], [0.06, 2.4], [0.13, 2.62], [0.13, 2.75]], 8);
+      for (const side of [-1, 1]) for (const x of [0.1, 0.34]) kit.add(column, m.beam, side * (opening / 2 + x), 0, 1.12);
       for (const side of [-1, 1]) {
         const x = side * (w / 2 - 0.68);
-        kit.add(new THREE.PlaneGeometry(0.86, 1.72), m.fresco, x, 3.55, 0.92);
+        kit.at(0, 0, 0.94, 0, () => [2.72, 3.66].forEach((y) => this.painted(x, y, 0.72, 0.78)));
         kit.add(archTrim(0.62, 1.25, 0.09, 0.1), m.trim, x, 1.05, 0.88);
         kit.box(0.6, 1.05, 0.02, m.dim, x, 1.58, 0.91);
         this.lamp(x, 1.08, 1);
@@ -425,8 +497,8 @@ export class Builder {
         kit.box(1.35, 0.55, 0.95, m.terrace, x, 0.27, 1.4);
         kit.box(1.45, 0.09, 1.05, m.trim, x, 0.58, 1.4);
       }
-      kit.add(new THREE.PlaneGeometry(2, 0.75), m.plaque, 0, 4.8, 0.95);
-      kit.box(2.16, 0.9, 0.08, m.beam, 0, 4.8, 0.89);
+      kit.add(new THREE.PlaneGeometry(1.8, 0.67), m.plaque, 0, 4.95, 1.0);
+      kit.box(1.94, 0.8, 0.1, m.beam, 0, 4.95, 0.93);
       kit.at(0, h, 0.9, 0, () => this.cornice(w + 0.2, 0));
       kit.at(0, h + 0.15, 0.75, 0, () => this.parapet(w));
       for (const side of [-1, 1]) kit.at(side * (opening / 2 - 0.02), 0, 0.3, side * -1.15, () => this.gateLeaf(-side, opening / 2));

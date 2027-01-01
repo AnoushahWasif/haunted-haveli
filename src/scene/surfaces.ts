@@ -16,8 +16,25 @@ function load(file: string): Promise<THREE.Texture> {
   return texture;
 }
 
+/** Settles when every photograph asked for so far has arrived or failed. */
+export const photographs = (): Promise<unknown> => Promise.allSettled(loaded.values());
+
+const pixel = (r: number, g: number, b: number, colour = false) => {
+  const t = new THREE.DataTexture(new Uint8Array([r, g, b, 255]), 1, 1);
+  if (colour) t.colorSpace = THREE.SRGBColorSpace;
+  t.needsUpdate = true;
+  return t;
+};
+const white = pixel(255, 255, 255, true);
+const flat = pixel(128, 128, 255);
+
 /** `wide` is how many units one picture covers. */
 export function wear(material: THREE.MeshStandardMaterial, surface: Surface, wide: number, depth = 1, colour?: THREE.ColorRepresentation): THREE.MeshStandardMaterial {
+  // One-pixel stand-ins. A material that gains a picture later has to be compiled again, which
+  // stops the page; one that only swaps pictures doesn't.
+  material.map ??= white;
+  material.normalMap = flat;
+  material.bumpMap = null;
   const tile = (from: THREE.Texture) => {
     const t = from.clone();
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -30,9 +47,7 @@ export function wear(material: THREE.MeshStandardMaterial, surface: Surface, wid
     material.map.colorSpace = THREE.SRGBColorSpace;
     material.normalMap = tile(bumps);
     material.normalScale.setScalar(depth);
-    material.bumpMap = null;
     if (colour) material.color.set(colour);
-    material.needsUpdate = true;
   }, () => undefined); // the painted one stays
   return material;
 }

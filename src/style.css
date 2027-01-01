@@ -169,6 +169,7 @@ dialog p, dialog li { max-width: 66ch; }
 #book-passwords { padding-left: 24px; }
 
 /* No 3D: the guest book is the page. */
+#scene.lost { visibility: hidden; }
 .flat #scene, .flat #names, .flat #extras, .flat #controls, .flat #counts, .flat #hint { display: none; }
 
 /* On a wide screen the way in stands beside the gate, not over it. */

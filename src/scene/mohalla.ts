@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { Builder } from "./haveli.ts";
 import { archTrim, archWall, lathe, scaleUv } from "./kit.ts";
+import { dome } from "./mosques.ts";
 import { wear } from "./surfaces.ts";
 import * as paint from "./textures.ts";
 import { seeded } from "./textures.ts";
@@ -410,20 +411,19 @@ class Mohalla {
   private mosque(x: number, z: number): void {
     const { own, b } = this;
     const { kit, m } = b;
-    const dome = lathe([[1, 0], [1.13, 0.28], [1.12, 0.62], [0.9, 1.08], [0.5, 1.45], [0.16, 1.7], [0.05, 1.86], [0.09, 1.96], [0.02, 2.1], [0, 2.4]], 20);
+    const glow = new THREE.MeshBasicMaterial({ map: paint.lampGlow() });
     kit.at(x, 0, z, 0.32, () => {
       kit.box(21, 1, 12, own.sandstone, 0, 0.5, -3);
       kit.box(18, 7, 7, own.sandstone, 0, 4.5, -4);
       for (const [dx, w, h] of [[-6, 4.6, 6.2], [0, 6.2, 8.8], [6, 4.6, 6.2]] as const) {
         kit.add(archWall(w, h, w * 0.62, h * 0.74, 0.6), own.sandstone, dx, 1, -0.4);
         kit.add(archTrim(w * 0.62, h * 0.74, 0.2, 0.14), own.marble, dx, 1, 0.2);
-        kit.box(w * 0.62, h * 0.74, 0.04, m.dim, dx, 1 + h * 0.37, -0.42);
+        kit.add(new THREE.PlaneGeometry(w * 0.64, h * 0.75), glow, dx, 1 + h * 0.37, -0.42);
         for (const s of [-1, 1]) kit.box(0.16, h, 0.1, own.marble, dx + s * (w / 2 - 0.12), 1 + h / 2, 0.24);
         kit.box(w, 0.24, 0.9, own.marble, dx, 1 + h, -0.1);
       }
       for (const [dx, r] of [[-5.6, 1.9], [0, 2.7], [5.6, 1.9]] as const) {
-        kit.add(new THREE.CylinderGeometry(r, r, 1.1, 20), own.sandstone, dx, 8.5, -4.2);
-        kit.add(dome.clone().scale(r, r, r), own.marble, dx, 9, -4.2);
+        dome(kit, dx, 7.95, -4.2, r * 1.08);
       }
       for (const dx of [-10, 10]) {
         kit.at(dx, 0, -0.6, 0, () => {
@@ -442,7 +442,7 @@ class Mohalla {
           }
           kit.add(new THREE.SphereGeometry(0.34, 10, 8), m.flame, 0, 16.5, 0);
           kit.add(new THREE.CylinderGeometry(1.05, 1.15, 0.16, 8), own.marble, 0, 17.5, 0);
-          kit.add(dome.clone().scale(0.78, 0.85, 0.78), own.marble, 0, 17.55, 0);
+          dome(kit, 0, 17.5, 0, 0.84);
         });
       }
     });

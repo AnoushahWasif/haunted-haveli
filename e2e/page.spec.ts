@@ -265,6 +265,24 @@ test("without 3D the guest book is the page", async ({ page }) => {
   await expect(page.locator("#card")).toBeVisible();
 });
 
+test("losing the graphics chip gives a message, and the picture comes back", async ({ page }) => {
+  const crashes: string[] = [];
+  page.on("pageerror", (e) => crashes.push(e.message));
+  await open(page);
+  await page.evaluate(() => {
+    const canvas = document.querySelector("canvas") as HTMLCanvasElement;
+    const gl = canvas.getContext("webgl2")?.getExtension("WEBGL_lose_context");
+    Object.assign(window, { giveBack: () => gl?.restoreContext() });
+    gl?.loseContext();
+  });
+  await expect(page.locator("#status")).toContainText("stopped drawing the house");
+  await expect(page.locator("#scene")).toBeHidden();
+  await page.evaluate("giveBack()");
+  await expect(page.locator("#status")).toBeEmpty();
+  await expect(page.locator("#scene")).toBeVisible();
+  expect(crashes).toEqual([]);
+});
+
 test("no accessibility faults on the page, a card or the dialogs", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Pause", exact: true }).click();

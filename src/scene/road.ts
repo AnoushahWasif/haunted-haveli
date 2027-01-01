@@ -5,9 +5,10 @@ import { clump, leafPaints, pineTree } from "./leaves.ts";
 import { newCity, oldCity } from "./city.ts";
 import { Finds, SPOTS } from "./finds.ts";
 import { Kit, lathe } from "./kit.ts";
-import { alamgiriGate, badshahi, faisalMosque, gantry, landmarkPaints, minarEPakistan, type Paints, tollPlaza } from "./landmarks.ts";
+import { alamgiriGate, gantry, landmarkPaints, minarEPakistan, type Paints, tollPlaza } from "./landmarks.ts";
 import { many, painted } from "./left.ts";
 import { model, type ModelName } from "./models.ts";
+import { badshahi, faisalMosque } from "./mosques.ts";
 import { wear } from "./surfaces.ts";
 import { seeded } from "./textures.ts";
 
@@ -320,7 +321,7 @@ function lights(): THREE.Light[] {
   return [
     new THREE.HemisphereLight("#7a8cb4", "#40342a", 1.15),
     moon,
-    glow(-35, 9, 1, 190, 34),
+    glow(-35, 11, -6, 210, 36),
     glow(-60, 6, -4, 90, 24),
     glow(-9.5, 6, 0, 90, 20),
     glow(-8, 5, 21, 60, 16, "#ffe0a8"),

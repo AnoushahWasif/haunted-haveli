@@ -22,6 +22,9 @@ export function landmarkPaints() {
     pool: solid("#1d6470", { emissive: "#0c3a44", emissiveIntensity: 0.5, roughness: 0.05, metalness: 0.2 }),
     brick: wear(solid("#9a4a34", { emissive: "#2c0f08", emissiveIntensity: 0.2 }), "brick", 2.4),
     lawn: wear(solid("#3f6d42"), "grass", 4, 1, "#c9cfae"),
+    blush: wear(solid("#c9a58e", { emissive: "#4a3226", emissiveIntensity: 0.15 }), "plaster", 4, 1, "#d2ab94"),
+    polished: solid("#c9ccd2", { roughness: 0.22, metalness: 0.1 }),
+    lamp: new THREE.MeshBasicMaterial({ color: "#ffd9a0" }),
     dark: solid("#241a24"),
     roof: wear(solid("#7d5a48"), "terrace", 2.6),
     motorway: solid("#14663f", { emissive: "#0a3a22", emissiveIntensity: 0.5 }),
@@ -41,102 +44,6 @@ function chhatri(kit: Kit, p: Paints, x: number, y: number, z: number, r: number
   }
   kit.add(new THREE.CylinderGeometry(r * 1.2, r, r * 0.2, 16), post, x, y + r * 1.55, z);
   kit.add(onion().scale(r * 0.82, r * 0.78, r * 0.82), p.marble, x, y + r * 1.65, z);
-}
-
-/** Badshahi Masjid: prayer hall under three marble domes, walled court, four corner minarets. */
-export function badshahi(kit: Kit, p: Paints): void {
-  const W = 27; // across the court
-  const D = 21;
-  kit.box(W + 3, 1, D + 9, p.sandstoneDark, 0, 0.5, 4);
-  kit.box(W, 0.1, D, p.court, 0, 1.05, 6);
-  kit.box(3.4, 0.14, 3.4, p.marble, 0, 1.1, 7.5);
-  kit.box(2.8, 0.16, 2.8, p.pool, 0, 1.12, 7.5);
-
-  // prayer hall: one great arch, five smaller on each side
-  kit.at(0, 1, -5.4, 0, () => {
-    kit.box(23, 5.4, 6, p.sandstone, 0, 2.7, -3.2);
-    kit.box(23, 5.2, 0.05, p.lit, 0, 2.6, -0.18);
-    for (const side of [-1, 1]) {
-      for (let i = 0; i < 5; i++) {
-        const x = side * (4.05 + i * 1.75);
-        kit.add(archWall(1.75, 5.5, 1.2, 3.7, 0.5), p.sandstone, x, 0, -0.1);
-        kit.add(archTrim(1.2, 3.7, 0.09, 0.08), p.marble, x, 0, 0.4);
-        kit.box(1.5, 0.07, 0.06, p.marble, x, 4.6, 0.43);
-        for (const s of [-1, 1]) kit.box(0.06, 4.4, 0.06, p.marble, x + s * 0.76, 2.4, 0.43);
-      }
-    }
-    kit.add(archWall(6.4, 8.2, 3.9, 6.3, 0.9), p.sandstone, 0, 0, 0);
-    kit.add(archTrim(3.9, 6.3, 0.24, 0.12), p.marble, 0, 0, 0.9);
-    kit.box(6.2, 7.6, 2.6, p.sandstone, 0, 3.8, -1.7);
-    kit.box(3.9, 6, 0.05, p.lit, 0, 3, -0.3);
-    for (const s of [-1, 1]) {
-      kit.box(0.1, 7.6, 0.08, p.marble, s * 2.85, 3.9, 0.94);
-      kit.add(new THREE.CylinderGeometry(0.24, 0.3, 9, 8), p.sandstone, s * 3.2, 4.5, 0.5);
-      chhatri(kit, p, s * 3.2, 9, 0.5, 0.42);
-    }
-    kit.box(5.8, 0.1, 0.08, p.marble, 0, 7.7, 0.94);
-    // row of merlons along the roof
-    for (let i = 0; i < 46; i++) {
-      const x = -11.25 + i * 0.5;
-      if (Math.abs(x) > 3.6) kit.box(0.3, 0.46, 0.16, p.marble, x, 5.75, 0.2);
-    }
-    for (let i = 0; i < 13; i++) kit.box(0.3, 0.46, 0.16, p.marble, -3 + i * 0.5, 8.4, 0.7);
-    // the middle dome is the biggest
-    for (const [x, r] of [[-7, 2.05], [0, 2.7], [7, 2.05]] as const) {
-      kit.add(new THREE.CylinderGeometry(r * 0.88, r * 0.88, 1.5, 28), p.sandstone, x, 6, -3.4);
-      kit.add(new THREE.TorusGeometry(r * 0.88, 0.09, 6, 28), p.marble, x, 6.75, -3.4, Math.PI / 2);
-      kit.add(onion().scale(r, r, r), p.marble, x, 6.75, -3.4);
-      kit.add(lathe([[0.07, 0], [0.13, 0.16], [0.04, 0.32], [0.1, 0.5], [0, 0.95]], 8), p.gold, x, 6.75 + r * 2, -3.4);
-    }
-  });
-
-  // arcaded walls round the court, low in front so it can be seen into
-  for (const side of [-1, 1]) {
-    kit.at(side * (W / 2), 1, 5.6, -side * (Math.PI / 2), () => {
-      kit.box(D - 1, 2.2, 0.7, p.sandstone, 0, 1.1, -0.5);
-      for (let i = 0; i < 12; i++) {
-        const x = -9.2 + i * 1.68;
-        kit.add(archWall(1.68, 2.3, 1.1, 1.75, 0.3), p.sandstone, x, 0, -0.14);
-        kit.box(1.1, 1.7, 0.04, p.dark, x, 0.86, -0.13);
-      }
-      kit.box(D - 1, 0.12, 1, p.marble, 0, 2.32, -0.4);
-    });
-    kit.box(9.6, 1.3, 0.6, p.sandstone, side * 8.4, 1.65, 16.4);
-    kit.box(9.6, 0.1, 0.8, p.marble, side * 8.4, 2.35, 16.4);
-  }
-
-  // gateway and its steps
-  kit.at(0, 1, 16.2, 0, () => {
-    kit.box(6.4, 4.2, 2, p.sandstone, 0, 2.1, -0.3);
-    kit.add(archWall(6.4, 4.9, 2.1, 3.5, 0.4), p.sandstone, 0, 0, 0.7);
-    kit.add(archTrim(2.1, 3.5, 0.15, 0.1), p.marble, 0, 0, 1.1);
-    kit.box(2.1, 3.4, 0.05, p.lit, 0, 1.7, 0.74);
-    kit.box(6.6, 0.14, 0.6, p.marble, 0, 4.9, 0.9);
-    for (const s of [-1, 1]) {
-      kit.box(1.1, 1.5, 0.08, p.marble, s * 2.2, 2.9, 1.1);
-      kit.box(0.86, 1.2, 0.1, p.sandstoneDark, s * 2.2, 2.9, 1.12);
-      chhatri(kit, p, s * 2.9, 4.9, 0.4, 0.5);
-    }
-    for (let i = 0; i < 6; i++) chhatri(kit, p, -1.75 + i * 0.7, 4.95, 0.7, 0.24);
-    for (let i = 0; i < 6; i++) kit.box(7 - i * 0.35, 0.18, 0.5, p.sandstoneDark, 0, -0.95 + i * 0.18, 4 - i * 0.45);
-  });
-
-  // the four great minarets, in three stages, a marble kiosk on each
-  for (const x of [-W / 2 - 0.4, W / 2 + 0.4]) {
-    for (const z of [-7.6, 16.4]) {
-      kit.at(x, 0, z, Math.PI / 8, () => {
-        kit.add(new THREE.CylinderGeometry(1.5, 1.7, 2, 8), p.sandstoneDark, 0, 1, 0);
-        let y = 2;
-        for (const [low, high, h] of [[1.24, 1.1, 5.4], [1.08, 0.96, 4.6], [0.94, 0.84, 3.6]] as const) {
-          kit.add(new THREE.CylinderGeometry(high, low, h, 8), p.sandstone, 0, y + h / 2, 0);
-          y += h;
-          kit.add(new THREE.CylinderGeometry(high * 1.45, high, 0.34, 8), p.marble, 0, y, 0);
-          y += 0.1;
-        }
-        chhatri(kit, p, 0, y + 0.1, 0, 0.98);
-      });
-    }
-  }
 }
 
 /** Minar-e-Pakistan: a tapering tower that rises out of opening petals. */
@@ -180,45 +87,6 @@ export function alamgiriGate(kit: Kit, p: Paints): void {
   kit.add(archTrim(2.3, 4.8, 0.16, 0.1), p.marble, 0, 0, 0.5);
   kit.box(2.3, 4.7, 0.05, p.lit, 0, 2.35, 0.12);
   for (let i = 0; i < 6; i++) kit.box(0.4, 0.5, 0.3, p.cream, -1.6 + i * 0.64, 6.85, 0.1);
-}
-
-/** Faisal Mosque: a folded white tent between four thin minarets. */
-export function faisalMosque(kit: Kit, p: Paints): void {
-  kit.box(24, 0.7, 20, p.concrete, 0, 0.35, 1);
-  kit.box(9, 0.8, 5, p.white, 0, 0.5, 8);
-  kit.box(3.6, 0.12, 2.6, p.pool, 6.6, 0.74, 8);
-  // eight sloping faces: four big triangles, folded along the middle, meeting high up
-  const top = 8.6;
-  const R = 6.6;
-  const faces: number[] = [];
-  const at = (a: number, r: number, y: number) => [Math.cos(a) * r, y, Math.sin(a) * r] as const;
-  for (let i = 0; i < 4; i++) {
-    const a = (i * Math.PI) / 2 + Math.PI / 4;
-    const left = at(a - Math.PI / 4 + 0.09, R, 0.7);
-    const right = at(a + Math.PI / 4 - 0.09, R, 0.7);
-    const fold = at(a, R * 0.62, 3.3);
-    const peak = at(a, 0.35, top);
-    faces.push(...left, ...fold, ...peak, ...fold, ...right, ...peak);
-  }
-  const shell = new THREE.BufferGeometry();
-  shell.setAttribute("position", new THREE.Float32BufferAttribute(faces, 3));
-  shell.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array((faces.length / 3) * 2), 2));
-  shell.computeVertexNormals();
-  kit.add(shell, p.white);
-  // warm light through the glass between the folds
-  kit.add(new THREE.ConeGeometry(4.6, 5.6, 4), p.lit, 0, 3.4, 0);
-  kit.add(new THREE.CylinderGeometry(0.03, 0.05, 1.1, 5), p.gold, 0, top + 0.5, 0);
-  kit.add(new THREE.TorusGeometry(0.3, 0.06, 6, 16, Math.PI * 1.55), p.gold, 0, top + 1.25, 0, 0, 0, Math.PI * 0.72);
-  for (const x of [-7.4, 7.4]) {
-    for (const z of [-7, 7]) {
-      kit.at(x, 0, z, Math.PI / 4, () => {
-        kit.box(0.72, 13, 0.72, p.white, 0, 6.5, 0);
-        kit.box(1.02, 0.28, 1.02, p.white, 0, 11.2, 0);
-        kit.add(new THREE.ConeGeometry(0.52, 3.4, 4), p.white, 0, 14.6, 0, 0, Math.PI / 4);
-        kit.add(new THREE.CylinderGeometry(0.02, 0.04, 0.8, 5), p.gold, 0, 16.6, 0);
-      });
-    }
-  }
 }
 
 /** Toll plaza: a roof over five booths. The barriers move, so they're not part of it. */

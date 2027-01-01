@@ -421,3 +421,177 @@ export function windows(wall: string, modern: boolean, seed: number, night: bool
     }
   });
 }
+
+/** Marble laid in courses, each block a slightly different cream. */
+export function marbleBlocks(): THREE.CanvasTexture {
+  return paint(512, 256, (g, w, h) => {
+    const random = seeded(1673);
+    const rows = 10;
+    for (let r = 0; r < rows; r++) {
+      let x = -random() * 60;
+      while (x < w) {
+        const long = 30 + random() * 46;
+        const light = 76 + random() * 11;
+        g.fillStyle = `hsl(${36 + random() * 8} ${20 + random() * 14}% ${light}%)`;
+        g.fillRect(x, (r * h) / rows, long - 1.5, h / rows - 1.5);
+        x += long;
+      }
+    }
+    g.globalCompositeOperation = "destination-over";
+    g.fillStyle = "#a89a82";
+    g.fillRect(0, 0, w, h);
+  });
+}
+
+/** White marble vine set into red stone. Runs upwards. */
+export function inlay(): THREE.CanvasTexture {
+  return paint(128, 256, (g, w, h) => {
+    g.fillStyle = "#a8482f";
+    g.fillRect(0, 0, w, h);
+    g.strokeStyle = g.fillStyle = "#f3e6cf";
+    g.lineWidth = 5;
+    for (const x of [7, w - 7]) g.strokeRect(x, -9, 0.1, h + 18);
+    g.lineWidth = 6;
+    g.beginPath();
+    for (let y = 0; y <= h; y += 4) g.lineTo(w / 2 + Math.sin((y / h) * Math.PI * 4) * 22, y);
+    g.stroke();
+    for (let i = 0; i < 4; i++) {
+      const side = i % 2 ? 1 : -1;
+      const [x, y] = [w / 2 - side * 18, (i + 0.5) * (h / 4)];
+      for (let k = 0; k < 6; k++) {
+        const a = (k / 6) * Math.PI * 2;
+        g.beginPath();
+        g.ellipse(x + Math.cos(a) * 12, y + Math.sin(a) * 12, 10, 5.5, a, 0, Math.PI * 2);
+        g.fill();
+      }
+      dot(g, x, y, 5, "#a8482f");
+    }
+  });
+}
+
+/** Carved panel in a marble line, as in the rows above the Badshahi's arches. */
+export function stonePanel(): THREE.CanvasTexture {
+  return paint(256, 128, (g, w, h) => {
+    g.fillStyle = "#a04a34";
+    g.fillRect(0, 0, w, h);
+    g.strokeStyle = "#ecd9bd";
+    g.lineWidth = 5;
+    g.strokeRect(8, 8, w - 16, h - 16);
+    g.strokeStyle = "#c98a6c";
+    g.lineWidth = 4;
+    for (let i = 0; i < 5; i++) {
+      for (let j = 0; j < 2; j++) {
+        g.beginPath();
+        g.arc(45 + i * 42, 44 + j * 40, 17, 0, Math.PI * 2);
+        g.stroke();
+        dot(g, 45 + i * 42, 44 + j * 40, 5, "#c98a6c");
+      }
+    }
+  });
+}
+
+/** Row of pointed battlements (kangura) with a pale edge, see-through between them. Two to a tile. */
+export function battlements(stone: string, edge: string): THREE.CanvasTexture {
+  return paint(256, 128, (g, w, h) => {
+    g.clearRect(0, 0, w, h);
+    g.fillStyle = stone;
+    g.fillRect(0, h * 0.8, w, h * 0.2);
+    g.fillStyle = edge;
+    g.fillRect(0, h * 0.8, w, 5);
+    for (const x of [64, 192]) {
+      g.beginPath();
+      g.moveTo(x - 44, h * 0.84);
+      g.bezierCurveTo(x - 62, h * 0.5, x - 46, h * 0.34, x - 26, h * 0.3);
+      g.quadraticCurveTo(x - 8, h * 0.24, x, h * 0.06);
+      g.quadraticCurveTo(x + 8, h * 0.24, x + 26, h * 0.3);
+      g.bezierCurveTo(x + 46, h * 0.34, x + 62, h * 0.5, x + 44, h * 0.84);
+      g.fillStyle = stone;
+      g.fill();
+      g.strokeStyle = edge;
+      g.lineWidth = 8;
+      g.stroke();
+      dot(g, x, h * 0.56, 9, edge);
+    }
+  });
+}
+
+/** What shows through an arch at night: lamplight on the floor, dark under the vault. */
+export function lampGlow(): THREE.CanvasTexture {
+  return paint(64, 128, (g, w, h) => {
+    const up = g.createLinearGradient(0, 0, 0, h);
+    up.addColorStop(0, "#150b0c");
+    up.addColorStop(0.45, "#4a2415");
+    up.addColorStop(0.85, "#b0713a");
+    up.addColorStop(1, "#d79a55");
+    g.fillStyle = up;
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = "rgb(20 10 10 / 55%)"; // pillars further in
+    for (const x of [10, 46]) g.fillRect(x, 0, 8, h);
+  });
+}
+
+/** Faisal Mosque's roof: white marble in big squares. */
+export function roofTiles(): THREE.CanvasTexture {
+  return paint(256, 256, (g, w, h) => {
+    const random = seeded(1986);
+    for (let i = 0; i < 8; i++) {
+      for (let j = 0; j < 8; j++) {
+        g.fillStyle = `hsl(215 ${4 + random() * 8}% ${87 + random() * 9}%)`;
+        g.fillRect((i * w) / 8, (j * h) / 8, w / 8 - 1.5, h / 8 - 1.5);
+      }
+    }
+    g.globalCompositeOperation = "destination-over";
+    g.fillStyle = "#a9b0bb";
+    g.fillRect(0, 0, w, h);
+  });
+}
+
+/** Lit gaps between crossbars, for the seams in the roof and the grooves of the minarets. */
+export function rungs(): THREE.CanvasTexture {
+  return paint(32, 64, (g, w, h) => {
+    g.fillStyle = "#ffd58a";
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = "#5c5648";
+    for (const y of [0, 32]) g.fillRect(0, y, w, 13);
+  });
+}
+
+/** The glass wall under each gable: small lit panes, or tall white folds with dark slits between. */
+export function gable(front: boolean): THREE.CanvasTexture {
+  return paint(1024, 512, (g, w, h) => {
+    const random = seeded(front ? 4 : 9);
+    if (front) {
+      g.fillStyle = "#3a2410";
+      g.fillRect(0, 0, w, h);
+      for (let x = 0; x < w; x += 16) {
+        for (let y = 0; y < h; y += 16) {
+          const down = y / h;
+          g.fillStyle = `hsl(${32 + random() * 6} ${70 + random() * 15}% ${24 + down * 34 + random() * 10}%)`;
+          g.fillRect(x + 2, y + 2, 12, 12);
+        }
+      }
+      g.fillStyle = "#4a3018";
+      for (let x = 0; x <= w; x += 128) g.fillRect(x - 4, 0, 8, h);
+      return;
+    }
+    g.fillStyle = "#171b26";
+    g.fillRect(0, 0, w, h);
+    const fold = w / 22;
+    for (let i = 0; i < 22; i++) {
+      const x = i * fold;
+      const top = (Math.abs(i + 0.5 - 11) / 11) * h; // the folds follow the slope of the gable
+      const light = g.createLinearGradient(x, 0, x + fold, 0);
+      light.addColorStop(0, "#c3cad6");
+      light.addColorStop(0.5, "#f5f7fa");
+      light.addColorStop(1, "#aab3c2");
+      g.fillStyle = light;
+      g.beginPath();
+      g.moveTo(x + 4, h);
+      g.lineTo(x + 4, top + 46);
+      g.lineTo(x + fold / 2, top + 12);
+      g.lineTo(x + fold - 4, top + 46);
+      g.lineTo(x + fold - 4, h);
+      g.fill();
+    }
+  });
+}

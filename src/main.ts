@@ -388,6 +388,17 @@ canvas.addEventListener("pointermove", (e) => {
   const over = roadPanel.isOpen ? stage.road?.finds.at(ray) : ghosts.at(ray);
   canvas.classList.toggle("over", over !== null && over !== undefined);
 });
+// A busy computer can take the graphics chip away. three.js puts the scene back when it returns.
+const LOST = "This device stopped drawing the house. If it doesn’t come back in a moment, reload the page. The guest book still works.";
+canvas.addEventListener("webglcontextlost", () => {
+  canvas.classList.add("lost");
+  status.textContent = LOST;
+});
+canvas.addEventListener("webglcontextrestored", () => {
+  canvas.classList.remove("lost");
+  if (status.textContent === LOST) status.textContent = "";
+  stage?.resize();
+});
 window.addEventListener("resize", () => {
   stage?.resize();
   if (notebook.open) stage?.peek(notebook.open, true);

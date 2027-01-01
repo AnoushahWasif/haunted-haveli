@@ -98,18 +98,23 @@ function openFind(id: FindId): void {
   notebook.show(id);
   stage?.peek(id, still.matches);
 }
+const OPENING_ROAD = "Opening the road…";
 function openRoad(): void {
   if (!stage || !night) return;
   closeGhost();
   guardPanel.close(false);
   roadPanel.open();
-  stage.show("road");
+  const slow = window.setTimeout(() => (status.textContent = OPENING_ROAD), 250);
+  void stage.show("road").finally(() => {
+    clearTimeout(slow);
+    if (status.textContent === OPENING_ROAD) status.textContent = "";
+  });
 }
 function leaveRoad(): void {
   if (!roadPanel.isOpen) return;
   notebook.close();
   roadPanel.close();
-  stage?.show("house");
+  void stage?.show("house");
   find("#open-road", HTMLButtonElement).focus({ preventScroll: true });
 }
 const sound = new Sound();

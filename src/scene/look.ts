@@ -22,6 +22,7 @@ export class Look {
   private readonly composer: EffectComposer;
   private readonly first: RenderPass;
   private readonly corners: GTAOPass;
+  private readonly glow: UnrealBloomPass;
 
   constructor(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera) {
     const size = renderer.getDrawingBufferSize(new THREE.Vector2());
@@ -38,8 +39,20 @@ export class Look {
     this.corners.updatePdMaterial({ samples: 8, rings: 2, radius: 5 });
     this.composer.addPass(this.first);
     this.composer.addPass(this.corners);
-    this.composer.addPass(glow(size.clone()));
+    this.glow = glow(size.clone());
+    this.composer.addPass(this.glow);
     this.composer.addPass(new OutputPass());
+  }
+
+  /** The picture the scene is drawn into before the effects. */
+  get canvas(): THREE.WebGLRenderTarget {
+    return this.composer.readBuffer;
+  }
+
+  /** Drop the effects but keep drawing the same way. Going back to drawing straight on the page
+   * would compile every material again, a stop of seconds on a device that's already slow. */
+  plain(): void {
+    this.corners.enabled = this.glow.enabled = false;
   }
 
   setSize(w: number, h: number): void {
@@ -50,10 +63,5 @@ export class Look {
     this.first.scene = scene;
     this.corners.scene = scene;
     this.composer.render();
-  }
-
-  dispose(): void {
-    for (const pass of this.composer.passes) pass.dispose();
-    this.composer.dispose();
   }
 }

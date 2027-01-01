@@ -67,7 +67,7 @@ The house remembers. Boxes, holes and changed locks stay until the end of the ni
 
 7. **Defences are replayed, not simulated.** The servers let people in on purpose, so nothing was really refused. The pipeline runs each rule over the recorded tries, per server and in order, and stores who would still have got in. The site only looks the answer up. It can't say what an attacker would have done after being refused, and the page says so.
 
-8. **The road is a second scene, not a bigger one.** It has its own lights and camera limits and is built the first time someone goes there, so the haveli loads as fast as before. Its state is also a pure function of time.
+8. **The road is a second scene, not a bigger one.** It has its own lights and camera limits and is built after the haveli is on screen, so the haveli loads as fast as before. A laptop with a graphics chip builds it in the background; a phone waits until someone goes there. Its materials are compiled before the first frame, because drawing at once stopped the page for over three seconds. Its state is also a pure function of time.
 
 9. **Decoration never looks like data.** The animals and restaurants are in their own file, carry their own sources and never appear in the haveli. A price can't be added without the date it was listed: a test fails.
 

@@ -147,6 +147,7 @@ test("the road counts the trips, and a closed toll turns them back", async ({ pa
   await page.getByRole("button", { name: "Follow the road" }).click();
   const road = page.getByRole("complementary", { name: "The road to Islamabad" });
   await expect(road).toContainText("38 hackers");
+  await expect(page.locator("#status")).toBeEmpty({ timeout: 15_000 });
   await expect(road.getByRole("heading", { name: "The road to Islamabad" })).toBeFocused();
   await expect(road.locator("#road-result")).toContainText("13,383 trips");
   await road.getByRole("button", { name: "Stop email" }).click();

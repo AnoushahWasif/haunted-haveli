@@ -36,6 +36,9 @@ export function unpack(file: ArrayBuffer): THREE.BufferGeometry {
   return g;
 }
 
+/** Settles when every model asked for so far has arrived or failed. */
+export const models = (): Promise<unknown> => Promise.allSettled(loaded.values());
+
 async function fetchModel(name: ModelName): Promise<Model> {
   const path = `${import.meta.env.BASE_URL}models/${name}`;
   const [shape, map] = await Promise.all([

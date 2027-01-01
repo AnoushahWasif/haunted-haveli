@@ -195,6 +195,8 @@ The Innovation Studio scans are of specimens at the Carnegie Museum of Natural H
 
 The two mosques were built by looking at photographs on Wikimedia Commons, mainly [Badshahi Masjid by Romero Maia](https://en.wikipedia.org/wiki/File:Badshahi_Mosque_front_picture.jpg) and [Faisal Mosque by Ali Mujtaba](https://en.wikipedia.org/wiki/File:Ali_Mujtaba_WLM2015_FAISAL_MOSQUE_m_10.jpg). No photo is used in the game.
 
+The haveli's balconies, painted walls, doorway and roof tower follow photographs of two real ones: the Haveli of Nau Nihal Singh in Lahore, by [Guilhem Vellut](https://commons.wikimedia.org/wiki/File:Nau_Nihal_Singh%27s_haveli,_now_Victoria_Girls_High_School,_Lahore.jpg) and the [Walled City of Lahore Authority](https://commons.wikimedia.org/wiki/File:Haveli_of_Nau_Nihal_Singh_7_(WCLA).jpg), and [Omar Hayat Mahal](https://commons.wikimedia.org/wiki/File:OHLFrontDoorView.JPG) in Chiniot. It isn't a copy of either, and the patterns are painted in code.
+
 ## License
 
 Code: [MIT](LICENSE). The recordings, models and photographs keep their own licences, above.

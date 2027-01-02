@@ -160,6 +160,7 @@ test("the road counts the trips, and a closed toll turns them back", async ({ pa
   await expect(road.locator("#road-result")).toContainText("5,363 of 13,383");
   await road.getByRole("button", { name: "Closed" }).click();
   await expect(road.locator("#road-result")).toContainText("13,383 of 13,383");
+  await expect(road.getByRole("link", { name: "Islamabad Open World" })).toHaveAttribute("href", "https://anoushahwasif.github.io/islamabad-open-world/");
   for (const stop of ["Lahore", "Toll plaza", "Islamabad"]) await road.getByRole("button", { name: stop, exact: true }).click();
   expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id)).toEqual([]);
   await page.keyboard.press("Escape");

@@ -23,6 +23,9 @@ const STOPS = {
 } as const;
 export type Stop = keyof typeof STOPS;
 
+/** Materials compiled side by side. */
+const AT_ONCE = 16;
+
 export type View = "house" | "road";
 
 export class Stage {
@@ -45,7 +48,9 @@ export class Stage {
   road: Road | null = null;
   private roadOpens: Promise<void> | null = null;
   private roadReady = false;
-  private readonly dressed: Promise<void>;
+  private houseReady = false;
+  /** Settles when the house can be drawn without stopping the page. */
+  readonly ready: Promise<void>;
   private flight: { eye: THREE.Vector3; look: THREE.Vector3 } | null = null;
 
   private readonly notebook: Notebook;
@@ -76,11 +81,21 @@ export class Stage {
     this.controls.addEventListener("start", () => (this.flight = null));
     this.resize();
     this.goHome(true);
-    this.dressed = this.dress();
+    this.ready = this.openHouse();
     if (this.quality.look) void this.lookAhead();
   }
 
-  /** The camera effects come after the first picture. Without them it's the same scene, plainer. */
+  /** The effects come first because they decide how every material is compiled. */
+  private async openHouse(): Promise<void> {
+    if (!this.chipless) {
+      await within(3000, this.dress());
+      await within(8000, this.compile(this.scene)).catch(() => undefined); // then it compiles as it draws
+    }
+    this.houseReady = true;
+    this.rested = 1;
+  }
+
+  /** The camera effects. Without them it's the same scene, plainer. */
   private async dress(): Promise<void> {
     if (!this.quality.look) return;
     try {
@@ -95,7 +110,7 @@ export class Stage {
 
   /** Get the road ready while nobody is waiting for it. Phones don't: it's a few megabytes. */
   private async lookAhead(): Promise<void> {
-    await this.dressed;
+    await this.ready;
     await photographs();
     await idle();
     void this.openRoad();
@@ -116,7 +131,7 @@ export class Stage {
     road.scene.environmentIntensity = 1.4;
     road.scene.fog = this.roadHaze;
     if (!this.chipless) {
-      await this.dressed;
+      await this.ready;
       await within(1500, Promise.all([photographs(), models()]));
       await within(6000, this.compile(road.scene)).catch(() => undefined); // then it compiles as it draws
     }
@@ -130,12 +145,20 @@ export class Stage {
       if (o instanceof THREE.Mesh) meshes.push(o);
     });
     const pictures = new Set<THREE.Texture>();
-    const compiling: Promise<unknown>[] = [];
+    const { programs } = this.renderer.info;
+    let compiling: Promise<unknown>[] = [];
+    let asked = programs?.length ?? 0;
     for (const mesh of meshes) {
       // a material is compiled for where it will be drawn
       this.renderer.setRenderTarget(this.look?.canvas ?? null);
       compiling.push(this.renderer.compileAsync(mesh, this.camera, scene));
       this.renderer.setRenderTarget(null);
+      // Handing over all of them at once took up to 200 MB more, on laptops that may not have it.
+      if ((programs?.length ?? 0) - asked >= AT_ONCE) {
+        await Promise.all(compiling);
+        compiling = [];
+        asked = programs?.length ?? 0;
+      }
       for (const material of [mesh.material].flat()) {
         for (const value of Object.values(material)) if (value instanceof THREE.Texture && !value.isRenderTargetTexture) pictures.add(value);
       }
@@ -258,7 +281,7 @@ export class Stage {
     this.haze.far = away + 62;
     this.roadHaze.near = away + 30;
     this.roadHaze.far = away + 110;
-    if (this.view === "road" && !this.roadReady) return; // the last picture stays up
+    if (!(this.view === "road" ? this.roadReady : this.houseReady)) return; // the last picture stays up
     // Without a chip the picture changes twice a second, so buttons still answer at once.
     this.rested += dt;
     if (this.chipless && this.rested < 0.5) return;

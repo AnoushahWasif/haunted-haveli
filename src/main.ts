@@ -219,7 +219,7 @@ async function chooseNight(date: string): Promise<void> {
   setNightButtons(date);
   status.textContent = "Lighting the lamps…";
   try {
-    const loaded = await loadNight(date, import.meta.env.BASE_URL, mine.signal);
+    const [loaded] = await Promise.all([loadNight(date, import.meta.env.BASE_URL, mine.signal), stage?.ready]);
     if (mine.signal.aborted) return;
     ghosts.clear();
     night = loaded;

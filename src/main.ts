@@ -104,8 +104,11 @@ function openRoad(): void {
   closeGhost();
   guardPanel.close(false);
   roadPanel.open();
+  showRoad();
+}
+function showRoad(aside = true): void {
   const slow = window.setTimeout(() => (status.textContent = OPENING_ROAD), 250);
-  void stage.show("road").finally(() => {
+  void stage?.show("road", aside).finally(() => {
     clearTimeout(slow);
     if (status.textContent === OPENING_ROAD) status.textContent = "";
   });
@@ -119,17 +122,29 @@ function leaveRoad(): void {
 }
 const sound = new Sound();
 /** What to put back when the story ends. */
-let paused: { t: number; playing: boolean; guards: Switches } | null = null;
+let paused: { t: number; playing: boolean; guards: Switches; toll: Toll } | null = null;
 const teller = new Teller(
   (scene) => {
     guardPanel.set(scene.guards);
     t = scene.t;
+    document.documentElement.classList.toggle("onroad", !!scene.toll);
+    if (scene.toll) {
+      if (stage?.where !== "road") showRoad(false);
+      toll = scene.toll;
+      stage?.road?.setToll(toll);
+      return;
+    }
+    if (stage?.where === "road") void stage.show("house");
     if (scene.look) stage?.goTo(scene.look.x, scene.look.z, window.innerWidth <= 700, still.matches);
     else stage?.goHome(still.matches);
   },
   () => {
+    document.documentElement.classList.remove("onroad");
+    if (stage?.where === "road") void stage.show("house");
     stage?.goHome(still.matches);
     if (paused) {
+      toll = paused.toll;
+      stage?.road?.setToll(toll);
       t = paused.t;
       guardPanel.set(paused.guards);
       setPlaying(paused.playing);
@@ -287,8 +302,9 @@ function frame(now: number): void {
       if (t >= LAST) setPlaying(false);
     }
     showNumbers(night);
-    if (stage && roadPanel.isOpen) {
-      roadPanel.update(night, t);
+    if (stage?.where === "road") {
+      if (roadPanel.isOpen) roadPanel.update(night, t);
+      else if (!still.matches) t = Math.min(t + dt * PACE, LAST); // the story stands still, but a road shouldn't
       stage.road?.update(vehiclesAt(trips, t, toll), now / 1000, still.matches);
       stage.road?.finds.update(now / 1000, still.matches, notebook.open);
       stage.draw(dt);
@@ -334,7 +350,7 @@ function startStory(): void {
   closeGhost();
   guardPanel.close(false);
   hint.hidden = true;
-  paused = { t, playing, guards: guardPanel.chosen };
+  paused = { t, playing, guards: guardPanel.chosen, toll };
   setPlaying(false);
   teller.start(storyOf(night, open));
 }
@@ -383,6 +399,7 @@ canvas.addEventListener("pointerup", (e) => {
     else notebook.close();
     return;
   }
+  if (stage.where === "road") return; // the story is there, and the ghosts are back at the house
   const index = ghosts.at(stage.rayAt(e.clientX, e.clientY));
   if (index === null) closeGhost();
   else openGhost(index);
@@ -390,7 +407,7 @@ canvas.addEventListener("pointerup", (e) => {
 canvas.addEventListener("pointermove", (e) => {
   if (!stage || e.pointerType !== "mouse" || e.buttons) return;
   const ray = stage.rayAt(e.clientX, e.clientY);
-  const over = roadPanel.isOpen ? stage.road?.finds.at(ray) : ghosts.at(ray);
+  const over = roadPanel.isOpen ? stage.road?.finds.at(ray) : stage.where === "house" ? ghosts.at(ray) : null;
   canvas.classList.toggle("over", over !== null && over !== undefined);
 });
 // A busy computer can take the graphics chip away. three.js puts the scene back when it returns.

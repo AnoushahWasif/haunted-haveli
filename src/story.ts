@@ -1,6 +1,7 @@
 import { type Act, type Night, NIGHTS } from "./night.ts";
 import { poseAt } from "./path.ts";
 import type { Placed } from "./plan.ts";
+import { HEADINGS, type Toll } from "./road.ts";
 import { count } from "./words.ts";
 
 export type Switches = readonly ("block" | "root" | "keys")[];
@@ -12,6 +13,8 @@ export interface Scene {
   /** Where to look, or null for the whole house. */
   look: { x: number; z: number } | null;
   guards: Switches;
+  /** Set when the scene is on the road, with what the toll plaza does. */
+  toll?: Toll;
 }
 
 const GATE = { x: -3.2, z: 11.6 };
@@ -27,6 +30,17 @@ function caught(plan: readonly Placed[], act: Act): { t: number; look: { x: numb
     }
   }
   return null;
+}
+
+/** When the road was busiest, counting the hour it takes to drive it. */
+function rushHour(night: Night): number {
+  let best = 0;
+  let most = -1;
+  for (let slot = 12; slot <= 288; slot++) {
+    const asked = HEADINGS.reduce((sum, to) => sum + night.road[to].slice(slot - 12, slot).reduce((a, b) => a + b, 0), 0);
+    if (asked > most) [best, most] = [slot, asked];
+  }
+  return Math.min(best * 300, 86399);
 }
 
 /** The night told in a few captions. Every number comes from the night itself. */
@@ -55,6 +69,17 @@ export function storyOf(night: Night, plan: readonly Placed[]): Scene[] {
   }
   if (crew) {
     scenes.push({ words: `Many of them are one and the same script. The biggest crew was ${count(crew.machines)} computers typing the same commands, ${count(crew.visits)} visits between them.`, t: 70000, look: null, guards: [] });
+  }
+  const drivers = night.ghosts.flatMap((g) => (g.through ? [g.through.asked] : []));
+  if (drivers.length) {
+    const t = rushHour(night);
+    scenes.push(
+      {
+        words: `${count(drivers.length)} computers tried to use the house as a road to somewhere else, ${count(drivers.reduce((a, b) => a + b, 0))} times. Whoever they attacked would see this house’s address, not theirs.`,
+        t, look: null, guards: [], toll: "open",
+      },
+      { words: "Close the toll and they all turn back. On a real server that’s one setting: don’t pass on other people’s traffic.", t, look: null, guards: [], toll: "shut" },
+    );
   }
   scenes.push(
     {

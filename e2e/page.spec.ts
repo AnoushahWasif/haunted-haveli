@@ -129,7 +129,13 @@ test("the story runs from start to end and puts everything back", async ({ page 
   await page.getByRole("button", { name: "Tell me the story" }).click();
   const story = page.getByRole("region", { name: "The story of this night" });
   await expect(story).toContainText("fake server");
-  for (let i = 0; i < 6; i++) await page.keyboard.press("Enter");
+  for (let i = 0; i < 5; i++) await page.keyboard.press("Enter");
+  await expect(story).toContainText("13,383 times");
+  await expect(page.locator("html")).toHaveClass(/onroad/);
+  await page.keyboard.press("Enter");
+  await expect(story).toContainText("Close the toll");
+  for (let i = 0; i < 2; i++) await page.keyboard.press("Enter");
+  await expect(page.locator("html")).not.toHaveClass(/onroad/);
   await expect(story).toContainText("444 of the 446");
   expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id)).toEqual([]);
   await page.keyboard.press("Enter");

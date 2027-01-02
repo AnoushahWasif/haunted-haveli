@@ -43,6 +43,8 @@ export class Stage {
   private look: Look | null = null;
   private readonly sky = nightSky();
   private view: View = "house";
+  /** A panel covers part of the road, so the view moves over. */
+  private aside = true;
   private stop: Stop = "all";
   /** Built while the house is being looked at, or when someone goes there first. */
   road: Road | null = null;
@@ -180,13 +182,18 @@ export class Stage {
     });
   }
 
+  get where(): View {
+    return this.view;
+  }
+
   visit(stop: Stop, now = false): void {
     this.stop = stop;
     this.goHome(now);
   }
 
   /** Go to the road, or back to the house. Done when there is something to see. */
-  async show(view: View): Promise<void> {
+  async show(view: View, aside = true): Promise<void> {
+    this.aside = aside;
     const ready = view === "road" ? this.openRoad() : undefined;
     this.view = view;
     this.stop = "all";
@@ -211,7 +218,7 @@ export class Stage {
     const tall = aspect < 0.8;
     const far = tall ? back * 1.7 : back * Math.max(1, 1.6 / aspect);
     // The panel covers the right of a wide screen and the bottom of a phone.
-    const look = at.clone().add(tall ? new THREE.Vector3(0, -far * 0.13, far * 0.1) : new THREE.Vector3(far * 0.13, 0, 0));
+    const look = at.clone().add(tall ? new THREE.Vector3(0, -far * 0.13, far * 0.1) : this.aside ? new THREE.Vector3(far * 0.13, 0, 0) : new THREE.Vector3(0, -far * 0.04, 0));
     return { eye: look.clone().add(new THREE.Vector3(0.05, 0.46, 0.89).multiplyScalar(far)), look };
   }
 

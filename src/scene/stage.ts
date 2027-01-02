@@ -23,6 +23,9 @@ const STOPS = {
 } as const;
 export type Stop = keyof typeof STOPS;
 
+/** Materials compiled side by side. */
+const AT_ONCE = 16;
+
 export type View = "house" | "road";
 
 export class Stage {
@@ -142,12 +145,20 @@ export class Stage {
       if (o instanceof THREE.Mesh) meshes.push(o);
     });
     const pictures = new Set<THREE.Texture>();
-    const compiling: Promise<unknown>[] = [];
+    const { programs } = this.renderer.info;
+    let compiling: Promise<unknown>[] = [];
+    let asked = programs?.length ?? 0;
     for (const mesh of meshes) {
       // a material is compiled for where it will be drawn
       this.renderer.setRenderTarget(this.look?.canvas ?? null);
       compiling.push(this.renderer.compileAsync(mesh, this.camera, scene));
       this.renderer.setRenderTarget(null);
+      // Handing over all of them at once took up to 200 MB more, on laptops that may not have it.
+      if ((programs?.length ?? 0) - asked >= AT_ONCE) {
+        await Promise.all(compiling);
+        compiling = [];
+        asked = programs?.length ?? 0;
+      }
       for (const material of [mesh.material].flat()) {
         for (const value of Object.values(material)) if (value instanceof THREE.Texture && !value.isRenderTargetTexture) pictures.add(value);
       }

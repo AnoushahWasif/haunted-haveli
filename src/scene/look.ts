@@ -7,7 +7,7 @@ import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js"
 
 /** A glow round the lamps. The blur would spread one broken pixel over the whole picture, so
  * those are left out of it. */
-function glow(size: THREE.Vector2): UnrealBloomPass {
+export function glow(size: THREE.Vector2): UnrealBloomPass {
   const pass = new UnrealBloomPass(size, 0.2, 0.5, 1.1);
   const bright = pass.materialHighPassFilter;
   // isnan() would read better, but compilers on Windows drop it: they assume there are none

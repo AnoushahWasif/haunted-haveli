@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { glow } from "../src/scene/look.ts";
 import { within } from "../src/scene/wait.ts";
 
 afterEach(() => {
@@ -49,4 +50,9 @@ describe("photographed surfaces", () => {
     await photographs();
     expect(material.map).toBe(painted);
   });
+});
+
+it("keeps broken pixels out of the glow", () => {
+  // the check is put in by replacing a line of three.js, so a new version could drop it without a word
+  expect(glow(new THREE.Vector2(64, 64)).materialHighPassFilter.fragmentShader).toContain("floatBitsToUint(texel)");
 });
